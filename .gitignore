@@ -1,4 +1,6 @@
 node_modules
+.cache
+public/fonts/
 .DS_Store
 dist
 dist-ssr

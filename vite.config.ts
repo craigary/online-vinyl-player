@@ -11,7 +11,7 @@ const config = defineConfig({
     '*': 'vp check --fix',
   },
   fmt: {
-    ignorePatterns: ['src/routeTree.gen.ts'],
+    ignorePatterns: ['src/routeTree.gen.ts', 'public/fonts/**'],
     semi: false,
     singleQuote: true,
     sortImports: true,
@@ -21,7 +21,7 @@ const config = defineConfig({
   lint: {
     extends: [nkzw],
     env: nkzw.env,
-    ignorePatterns: ['src/routeTree.gen.ts'],
+    ignorePatterns: ['src/routeTree.gen.ts', 'public/fonts/**'],
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },

@@ -8,10 +8,17 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'TanStack Start Starter' },
+      {
+        name: 'viewport',
+        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      },
+      { title: '李志 · Online Vinyl Player' },
     ],
     links: [
+      {
+        rel: 'stylesheet',
+        href: '/fonts/chill-jinshu-song/result.css',
+      },
       {
         rel: 'stylesheet',
         href: appCss,
@@ -23,7 +30,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="zh-CN">
       <head>
         <HeadContent />
       </head>

@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  koffi: true
   lightningcss: true
   sharp: true
   workerd: true
@@ -9,13 +10,13 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
 overrides:
-  vite@*: "catalog:"
+  vite@*: 'catalog:'
 permissions:
-  "@tanstack/devtools-vite":
+  '@tanstack/devtools-vite':
     skills: true
-  "@tanstack/react-router":
+  '@tanstack/react-router':
     skills: [migrate-from-react-router, react-router, router-query]
-  "@tanstack/react-start":
+  '@tanstack/react-start':
     skills: [migrate-from-nextjs, react-start]
 skills:
   dirs:
