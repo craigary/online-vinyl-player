@@ -10,6 +10,27 @@ import {
   type Album,
 } from '#/lib/catalog'
 
+export interface VinylSleeveBoxProps {
+  album: Album
+  artistName: string
+  size: number
+  depth: number
+  orientation: 'landscape' | 'portrait'
+  /** Continuous signed distance from center (`index - offset`). */
+  distance: number
+  /** Tilt contribution from pointer / gyroscope in [-1, 1]. */
+  tiltX: number
+  tiltY: number
+  isHovered?: boolean
+  isPriorityImage?: boolean
+  opacity?: number
+  borderRadius?: number
+  shadeStrength?: number
+  shadowStrength?: number
+  shadowRotateZ?: number
+  onSelect?: () => void
+}
+
 export interface VinylSleeveProps {
   album: Album
   artistName: string
@@ -21,12 +42,12 @@ export interface VinylSleeveProps {
   /** Tilt contribution from pointer / gyroscope in [-1, 1]. */
   tiltX: number
   tiltY: number
-  isCentered: boolean
   isHovered: boolean
   isParted: boolean
-  isHeroTransitioning: boolean
+  /** Continuous parting progress in [0, 1] driven by rAF so Safari never flattens 3D. */
+  partProgress: number
+  isHiddenForTransition: boolean
   isPriorityImage: boolean
-  viewTransitionName?: string
   onSelect: () => void
 }
 
@@ -38,7 +59,7 @@ function getSpineMutedColor(isDark: boolean): string {
   return isDark ? 'rgba(255, 255, 255, 0.62)' : 'rgba(18, 18, 22, 0.56)'
 }
 
-export const VinylSleeve = memo(function VinylSleeve({
+export const VinylSleeveBox = memo(function VinylSleeveBox({
   album,
   artistName,
   size,
@@ -47,14 +68,14 @@ export const VinylSleeve = memo(function VinylSleeve({
   distance,
   tiltX,
   tiltY,
-  isCentered,
-  isHovered,
-  isParted,
-  isHeroTransitioning,
-  isPriorityImage,
-  viewTransitionName,
-  onSelect,
-}: VinylSleeveProps) {
+  isHovered = false,
+  isPriorityImage = false,
+  opacity = 1,
+  borderRadius = 0,
+  shadeStrength = 1,
+  shadowStrength = 0,
+  shadowRotateZ = 0,
+}: VinylSleeveBoxProps) {
   const imgRef = useRef<HTMLImageElement>(null)
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
@@ -107,10 +128,11 @@ export const VinylSleeve = memo(function VinylSleeve({
 
   // Directional face shading based on angle from center
   const absDist = Math.abs(distance)
-  const faceShadeOpacity = Math.min(0.28, Math.max(0.03, (1 - Math.min(absDist, 4) / 4) * 0.22))
+  const faceShadeOpacity =
+    Math.min(0.28, Math.max(0.03, (1 - Math.min(absDist, 4) / 4) * 0.22)) * shadeStrength
 
   // Edge blur for outer sleeves, applied only on 2D leaf faces so preserve-3d never flattens
-  const edgeBlur = absDist > 2.85 ? Math.min(5.5, (absDist - 2.85) * 2.1) : 0
+  const edgeBlur = absDist > 2.85 ? Math.min(5.5, (absDist - 2.85) * 2.1) * shadeStrength : 0
   const faceBlurFilter = edgeBlur > 0.15 ? `blur(${edgeBlur.toFixed(2)}px)` : undefined
 
   // Gloss angle shifts gently with axis-locked parallax tilt & scroll position
@@ -180,20 +202,387 @@ export const VinylSleeve = memo(function VinylSleeve({
 
   const halfDepth = depth / 2
   const halfSize = size / 2
-  const faceOpacity = isParted ? 0 : 1
-  // Hide the clicked/returning album's spine during cover-hero View Transitions so no orphan spine lingers
-  const spineOpacity = isParted || (isHeroTransitioning && !isCentered) ? 0 : 1
-  const faceOpacityTransition = 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-  const spineOpacityTransition =
-    isHeroTransitioning && !isCentered
-      ? 'opacity 90ms ease-out'
-      : 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-  const useFrontForTransition = Boolean(viewTransitionName) && !isCentered
-  const frontTransitionName = useFrontForTransition ? viewTransitionName : undefined
-  const primarySpineName =
-    Boolean(viewTransitionName) && isCentered && distance <= 0 ? viewTransitionName : undefined
-  const secondarySpineName =
-    Boolean(viewTransitionName) && isCentered && distance > 0 ? viewTransitionName : undefined
+  const faceVisibility = opacity <= 0.002 ? 'hidden' : undefined
+  const shadowRad = (shadowRotateZ * Math.PI) / 180
+  const shadowOffsetX = (24 * Math.sin(shadowRad)).toFixed(2)
+  const shadowOffsetY = (24 * Math.cos(shadowRad)).toFixed(2)
+  const detailShadow =
+    shadowStrength > 0.01
+      ? `, ${shadowOffsetX}px ${shadowOffsetY}px 60px rgba(0, 0, 0, ${(0.28 * shadowStrength).toFixed(3)})`
+      : ''
+
+  return (
+    <div
+      className="relative h-full w-full"
+      style={{
+        transformStyle: 'preserve-3d',
+        // Landscape lifts upward out of the horizontal crate; portrait pulls outward toward the viewer along the sleeve plane
+        transform: isHovered
+          ? orientation === 'landscape'
+            ? 'translate3d(0, -10px, 0)'
+            : `translate3d(0, ${distance <= 0 ? -14 : 14}px, 0)`
+          : 'translate3d(0, 0, 0)',
+        transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
+      {/* Front album cover */}
+      <div
+        className="absolute inset-0 overflow-hidden"
+        style={{
+          transform: `translateZ(${halfDepth}px)`,
+          backfaceVisibility: 'hidden',
+          WebkitBackfaceVisibility: 'hidden',
+          borderRadius: borderRadius > 0.05 ? `${borderRadius.toFixed(2)}px` : undefined,
+          boxShadow: `inset 0 0 0 1px rgba(255,255,255,${(0.18 * shadeStrength).toFixed(3)})${detailShadow}`,
+          backgroundColor: album.theme.dominant,
+          filter: faceBlurFilter,
+          opacity,
+          visibility: faceVisibility,
+        }}
+      >
+        <div
+          className="relative h-full w-full"
+          style={{
+            transform: orientation === 'portrait' ? 'rotate(90deg)' : undefined,
+            transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {!imageLoaded ? fallbackCover : null}
+          {showImage ? (
+            <img
+              alt={`${album.title} 专辑封面`}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                imageLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              decoding={imageLoaded ? 'sync' : 'async'}
+              draggable={false}
+              fetchPriority={isPriorityImage ? 'high' : 'auto'}
+              loading={isPriorityImage ? 'eager' : 'lazy'}
+              onError={() => {
+                if (
+                  !useRawFallback &&
+                  optimizedCoverUrl &&
+                  rawCoverUrl &&
+                  optimizedCoverUrl !== rawCoverUrl
+                ) {
+                  markOptimizedCoverUnavailable()
+                  setUseRawFallback(true)
+                  setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
+                } else {
+                  setImgStatus('error')
+                }
+              }}
+              onLoad={() => {
+                markCoverUrlLoaded(coverUrl)
+                setImgStatus('loaded')
+              }}
+              ref={imgRef}
+              src={coverUrl}
+            />
+          ) : null}
+        </div>
+
+        {/* Directional cardboard shading */}
+        {faceShadeOpacity > 0.002 ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundColor: `rgba(10, 12, 16, ${faceShadeOpacity.toFixed(3)})`,
+            }}
+          />
+        ) : null}
+
+        {/* Plastic sleeve diagonal specular sheen */}
+        {shadeStrength > 0.01 ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 mix-blend-screen"
+            style={{
+              opacity: shadeStrength,
+              background: `linear-gradient(${glossAngle.toFixed(1)}deg, transparent ${
+                glossPosition - 24
+              }%, rgba(255,255,255,0.24) ${glossPosition}%, rgba(255,255,255,0.06) ${
+                glossPosition + 12
+              }%, transparent ${glossPosition + 28}%)`,
+            }}
+          />
+        ) : null}
+
+        {/* Subtle cardboard edge highlight */}
+        {shadeStrength > 0.01 ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: shadeStrength,
+              boxShadow:
+                'inset 1px 0 0 rgba(255,255,255,0.2), inset -1px 0 0 rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.16)',
+            }}
+          />
+        ) : null}
+      </div>
+
+      {/* Back face (prevents hollow box during 3D rotation & styled for 360° flip) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{
+          transform: `rotateY(180deg) translateZ(${halfDepth}px)`,
+          backfaceVisibility: 'hidden',
+          WebkitBackfaceVisibility: 'hidden',
+          borderRadius: borderRadius > 0.05 ? `${borderRadius.toFixed(2)}px` : undefined,
+          background: `radial-gradient(circle at 35% 30%, ${album.theme.accent}, ${album.theme.dominant} 78%)`,
+          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)',
+          filter: faceBlurFilter ? `${faceBlurFilter} brightness(0.76)` : 'brightness(0.76)',
+          opacity,
+          visibility: faceVisibility,
+        }}
+      >
+        <div
+          className="pointer-events-none absolute inset-[14%] rounded-full opacity-20"
+          style={{
+            background:
+              'repeating-radial-gradient(circle, rgba(255,255,255,0.18) 0 1px, transparent 1px 7px)',
+            border: '1px solid rgba(255,255,255,0.24)',
+          }}
+        />
+      </div>
+
+      {orientation === 'landscape' ? (
+        <>
+          {/* Generous invisible hit area over the centered spine so clicking/tapping is effortless */}
+          {absDist < 0.35 ? (
+            <div
+              aria-hidden="true"
+              className="absolute top-0 left-1/2"
+              style={{
+                width: Math.max(depth, 44),
+                height: size,
+                marginLeft: -Math.max(depth, 44) / 2,
+                transform: `translateX(${distance <= 0 ? -halfSize : halfSize}px) rotateY(${distance <= 0 ? -90 : 90}deg) translateZ(1px)`,
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
+                visibility: faceVisibility,
+              }}
+            />
+          ) : null}
+
+          {/* Left spine (visible for sleeves on the left of center) */}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 left-1/2 overflow-hidden"
+            style={{
+              width: depth,
+              height: size,
+              marginLeft: -halfDepth,
+              transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              backgroundImage: `linear-gradient(90deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+              filter: faceBlurFilter,
+              opacity,
+              visibility: faceVisibility,
+            }}
+          >
+            <div
+              style={{
+                width: size,
+                height: depth,
+                transform: `translateY(${size}px) rotate(-90deg)`,
+                transformOrigin: 'top left',
+              }}
+            >
+              {spineLabel}
+            </div>
+          </div>
+
+          {/* Right spine (visible for sleeves on the right of center) */}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 left-1/2 overflow-hidden"
+            style={{
+              width: depth,
+              height: size,
+              marginLeft: -halfDepth,
+              transform: `translateX(${halfSize}px) rotateY(90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              backgroundImage: `linear-gradient(90deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+              filter: faceBlurFilter,
+              opacity,
+              visibility: faceVisibility,
+            }}
+          >
+            <div
+              style={{
+                width: size,
+                height: depth,
+                transform: `translateY(${size}px) rotate(-90deg)`,
+                transformOrigin: 'top left',
+              }}
+            >
+              {spineLabel}
+            </div>
+          </div>
+
+          {/* Top & bottom cardboard edges */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-0"
+            style={{
+              width: size,
+              height: depth,
+              marginTop: -halfDepth,
+              transform: `translateY(${-halfSize}px) rotateX(90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              filter: 'brightness(1.08)',
+              opacity,
+              visibility: faceVisibility,
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-0"
+            style={{
+              width: size,
+              height: depth,
+              marginTop: -halfDepth,
+              transform: `translateY(${halfSize}px) rotateX(-90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              filter: 'brightness(0.68)',
+              opacity,
+              visibility: faceVisibility,
+            }}
+          />
+        </>
+      ) : (
+        <>
+          {/* Generous invisible hit area over the centered portrait spine */}
+          {absDist < 0.35 ? (
+            <div
+              aria-hidden="true"
+              className="absolute top-1/2 left-0"
+              style={{
+                width: size,
+                height: Math.max(depth, 44),
+                marginTop: -Math.max(depth, 44) / 2,
+                transform: `translateY(${distance <= 0 ? -halfSize : halfSize}px) rotateX(${distance <= 0 ? 90 : -90}deg) translateZ(1px)`,
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
+                visibility: faceVisibility,
+              }}
+            />
+          ) : null}
+
+          {/* Top spine (visible for sleeves above center in portrait) */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1/2 left-0 overflow-hidden"
+            style={{
+              width: size,
+              height: depth,
+              marginTop: -halfDepth,
+              transform: `translateY(${-halfSize}px) rotateX(90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              backgroundImage: `linear-gradient(180deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
+              boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+              filter: faceBlurFilter,
+              opacity,
+              visibility: faceVisibility,
+            }}
+          >
+            {spineLabel}
+          </div>
+
+          {/* Bottom spine (visible for sleeves below center in portrait) */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1/2 left-0 overflow-hidden"
+            style={{
+              width: size,
+              height: depth,
+              marginTop: -halfDepth,
+              transform: `translateY(${halfSize}px) rotateX(-90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              backgroundImage: `linear-gradient(180deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
+              boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+              filter: faceBlurFilter,
+              opacity,
+              visibility: faceVisibility,
+            }}
+          >
+            {spineLabel}
+          </div>
+
+          {/* Left & right cardboard edges */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-1/2"
+            style={{
+              width: depth,
+              height: size,
+              marginLeft: -halfDepth,
+              transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              filter: 'brightness(0.88)',
+              opacity,
+              visibility: faceVisibility,
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-1/2"
+            style={{
+              width: depth,
+              height: size,
+              marginLeft: -halfDepth,
+              transform: `translateX(${halfSize}px) rotateY(90deg)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              backgroundColor: album.theme.dominant,
+              filter: 'brightness(0.75)',
+              opacity,
+              visibility: faceVisibility,
+            }}
+          />
+        </>
+      )}
+    </div>
+  )
+})
+
+export const VinylSleeve = memo(function VinylSleeve({
+  album,
+  artistName,
+  size,
+  depth,
+  orientation,
+  distance,
+  tiltX,
+  tiltY,
+  isHovered,
+  isParted,
+  partProgress,
+  isHiddenForTransition,
+  isPriorityImage,
+  onSelect,
+}: VinylSleeveProps) {
+  const partedOpacity = isHiddenForTransition ? 0 : isParted ? Math.max(0, 1 - partProgress) : 1
 
   return (
     <button
@@ -204,303 +593,24 @@ export const VinylSleeve = memo(function VinylSleeve({
         width: size,
         height: size,
         transformStyle: 'preserve-3d',
+        visibility: isHiddenForTransition ? 'hidden' : undefined,
+        pointerEvents: isHiddenForTransition || isParted ? 'none' : undefined,
       }}
       type="button"
     >
-      <div
-        className="relative h-full w-full"
-        style={{
-          transformStyle: 'preserve-3d',
-          // Landscape lifts upward out of the horizontal crate; portrait pulls outward toward the viewer along the sleeve plane
-          transform: isHovered
-            ? orientation === 'landscape'
-              ? 'translate3d(0, -10px, 0)'
-              : `translate3d(0, ${distance <= 0 ? -14 : 14}px, 0)`
-            : 'translate3d(0, 0, 0)',
-          transition: isHeroTransitioning
-            ? undefined
-            : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-        }}
-      >
-        {/* Front album cover */}
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{
-            transform: `translateZ(${halfDepth}px)`,
-            backfaceVisibility: 'hidden',
-            WebkitBackfaceVisibility: 'hidden',
-            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.18)',
-            backgroundColor: album.theme.dominant,
-            filter: faceBlurFilter,
-            opacity: faceOpacity,
-            transition: faceOpacityTransition,
-            viewTransitionName: frontTransitionName,
-          }}
-        >
-          <div
-            className="relative h-full w-full"
-            style={{
-              transform: orientation === 'portrait' ? 'rotate(90deg)' : undefined,
-              transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            {!imageLoaded ? fallbackCover : null}
-            {showImage ? (
-              <img
-                alt={`${album.title} 专辑封面`}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-                  imageLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-                decoding={imageLoaded ? 'sync' : 'async'}
-                draggable={false}
-                fetchPriority={isPriorityImage ? 'high' : 'auto'}
-                loading={isPriorityImage ? 'eager' : 'lazy'}
-                onError={() => {
-                  if (
-                    !useRawFallback &&
-                    optimizedCoverUrl &&
-                    rawCoverUrl &&
-                    optimizedCoverUrl !== rawCoverUrl
-                  ) {
-                    markOptimizedCoverUnavailable()
-                    setUseRawFallback(true)
-                    setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
-                  } else {
-                    setImgStatus('error')
-                  }
-                }}
-                onLoad={() => {
-                  markCoverUrlLoaded(coverUrl)
-                  setImgStatus('loaded')
-                }}
-                ref={imgRef}
-                src={coverUrl}
-              />
-            ) : null}
-          </div>
-
-          {/* Directional cardboard shading */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundColor: `rgba(10, 12, 16, ${faceShadeOpacity.toFixed(3)})`,
-            }}
-          />
-
-          {/* Plastic sleeve diagonal specular sheen */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 mix-blend-screen"
-            style={{
-              background: `linear-gradient(${glossAngle.toFixed(1)}deg, transparent ${
-                glossPosition - 24
-              }%, rgba(255,255,255,0.24) ${glossPosition}%, rgba(255,255,255,0.06) ${
-                glossPosition + 12
-              }%, transparent ${glossPosition + 28}%)`,
-            }}
-          />
-
-          {/* Subtle cardboard edge highlight */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              boxShadow:
-                'inset 1px 0 0 rgba(255,255,255,0.2), inset -1px 0 0 rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.16)',
-            }}
-          />
-        </div>
-
-        {/* Back face (prevents hollow box during rotation) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            transform: `rotateY(180deg) translateZ(${halfDepth}px)`,
-            backfaceVisibility: 'hidden',
-            WebkitBackfaceVisibility: 'hidden',
-            backgroundColor: album.theme.dominant,
-            filter: 'brightness(0.76)',
-          }}
-        />
-
-        {orientation === 'landscape' ? (
-          <>
-            {/* Left spine (visible for sleeves on the left of center) */}
-            <div
-              aria-hidden="true"
-              className="absolute top-0 left-1/2 overflow-hidden"
-              style={{
-                width: depth,
-                height: size,
-                marginLeft: -halfDepth,
-                transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                backgroundImage: `linear-gradient(90deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-                filter: faceBlurFilter,
-                opacity: spineOpacity,
-                transition: spineOpacityTransition,
-                viewTransitionName: primarySpineName,
-              }}
-            >
-              <div
-                style={{
-                  width: size,
-                  height: depth,
-                  transform: `translateY(${size}px) rotate(-90deg)`,
-                  transformOrigin: 'top left',
-                }}
-              >
-                {spineLabel}
-              </div>
-            </div>
-
-            {/* Right spine (visible for sleeves on the right of center) */}
-            <div
-              aria-hidden="true"
-              className="absolute top-0 left-1/2 overflow-hidden"
-              style={{
-                width: depth,
-                height: size,
-                marginLeft: -halfDepth,
-                transform: `translateX(${halfSize}px) rotateY(90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                backgroundImage: `linear-gradient(90deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-                filter: faceBlurFilter,
-                opacity: spineOpacity,
-                transition: spineOpacityTransition,
-                viewTransitionName: secondarySpineName,
-              }}
-            >
-              <div
-                style={{
-                  width: size,
-                  height: depth,
-                  transform: `translateY(${size}px) rotate(-90deg)`,
-                  transformOrigin: 'top left',
-                }}
-              >
-                {spineLabel}
-              </div>
-            </div>
-
-            {/* Top & bottom cardboard edges */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-0"
-              style={{
-                width: size,
-                height: depth,
-                marginTop: -halfDepth,
-                transform: `translateY(${-halfSize}px) rotateX(90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                filter: 'brightness(1.08)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-0"
-              style={{
-                width: size,
-                height: depth,
-                marginTop: -halfDepth,
-                transform: `translateY(${halfSize}px) rotateX(-90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                filter: 'brightness(0.68)',
-              }}
-            />
-          </>
-        ) : (
-          <>
-            {/* Top spine (visible for sleeves above center in portrait) */}
-            <div
-              aria-hidden="true"
-              className="absolute top-1/2 left-0 overflow-hidden"
-              style={{
-                width: size,
-                height: depth,
-                marginTop: -halfDepth,
-                transform: `translateY(${-halfSize}px) rotateX(90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                backgroundImage: `linear-gradient(180deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
-                boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-                filter: faceBlurFilter,
-                opacity: spineOpacity,
-                transition: spineOpacityTransition,
-                viewTransitionName: primarySpineName,
-              }}
-            >
-              {spineLabel}
-            </div>
-
-            {/* Bottom spine (visible for sleeves below center in portrait) */}
-            <div
-              aria-hidden="true"
-              className="absolute top-1/2 left-0 overflow-hidden"
-              style={{
-                width: size,
-                height: depth,
-                marginTop: -halfDepth,
-                transform: `translateY(${halfSize}px) rotateX(-90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                backgroundImage: `linear-gradient(180deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
-                boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-                filter: faceBlurFilter,
-                opacity: spineOpacity,
-                transition: spineOpacityTransition,
-                viewTransitionName: secondarySpineName,
-              }}
-            >
-              {spineLabel}
-            </div>
-
-            {/* Left & right cardboard edges */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-1/2"
-              style={{
-                width: depth,
-                height: size,
-                marginLeft: -halfDepth,
-                transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                filter: 'brightness(0.88)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-1/2"
-              style={{
-                width: depth,
-                height: size,
-                marginLeft: -halfDepth,
-                transform: `translateX(${halfSize}px) rotateY(90deg)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                backgroundColor: album.theme.dominant,
-                filter: 'brightness(0.75)',
-              }}
-            />
-          </>
-        )}
-      </div>
+      <VinylSleeveBox
+        album={album}
+        artistName={artistName}
+        depth={depth}
+        distance={distance}
+        isHovered={isHovered}
+        isPriorityImage={isPriorityImage}
+        opacity={partedOpacity}
+        orientation={orientation}
+        size={size}
+        tiltX={tiltX}
+        tiltY={tiltY}
+      />
     </button>
   )
 })

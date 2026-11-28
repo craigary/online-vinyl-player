@@ -129,10 +129,7 @@ export function markCoverUrlLoaded(url: string | null): void {
   }
 }
 
-export const ALBUM_HERO_TRANSITION_NAME = 'album-cover-hero'
-
-export type ViewTransitionDirection = 'to-album' | 'to-home'
-export type ViewTransitionOrientation = 'landscape' | 'portrait'
+export type ViewportOrientation = 'landscape' | 'portrait'
 
 interface ShelfReturnState {
   offset: number
@@ -180,16 +177,18 @@ export interface ShelfReturnSnapshot {
   returningSlug: string | null
 }
 
-export function consumeShelfReturnState(): ShelfReturnSnapshot {
-  const returningSlug = shelfReturnState.returning ? shelfReturnState.albumSlug : null
-  shelfReturnState.returning = false
+export function peekShelfReturnState(): ShelfReturnSnapshot {
   return {
     offset: shelfReturnState.offset,
-    returningSlug,
+    returningSlug: shelfReturnState.returning ? shelfReturnState.albumSlug : null,
   }
 }
 
-export function getViewportOrientation(): ViewTransitionOrientation {
+export function clearShelfReturnFlag(): void {
+  shelfReturnState.returning = false
+}
+
+export function getViewportOrientation(): ViewportOrientation {
   if (typeof window === 'undefined') {
     return 'landscape'
   }
@@ -198,23 +197,41 @@ export function getViewportOrientation(): ViewTransitionOrientation {
     : 'landscape'
 }
 
-export function setViewTransitionContext(
-  direction: ViewTransitionDirection,
-  orientation: ViewTransitionOrientation
-): void {
-  if (typeof document === 'undefined') {
-    return
-  }
-  document.documentElement.dataset.vtDir = direction
-  document.documentElement.dataset.vtOrient = orientation
+export interface StageMetrics {
+  orientation: ViewportOrientation
+  sleeveSize: number
+  sleeveDepth: number
+  slotSpacing: number
+  perspective: number
 }
 
-export function clearViewTransitionContext(): void {
-  if (typeof document === 'undefined') {
-    return
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+export function computeStageMetrics(width: number, height: number): StageMetrics {
+  const orientation = getViewportOrientationFromSize(width, height)
+  const sleeveSize =
+    orientation === 'landscape'
+      ? clamp(Math.round(height * 0.64), 240, 440)
+      : clamp(Math.round(width * 0.78), 248, 360)
+  const sleeveDepth = Math.round(clamp(sleeveSize * 0.036, 12, 16) / 2) * 2
+  const slotSpacing =
+    orientation === 'landscape' ? Math.round(sleeveSize * 0.39) : Math.round(sleeveSize * 0.4)
+  const perspective =
+    orientation === 'landscape' ? Math.round(sleeveSize * 2.75) : Math.round(sleeveSize * 3.1)
+
+  return {
+    orientation,
+    sleeveSize,
+    sleeveDepth,
+    slotSpacing,
+    perspective,
   }
-  delete document.documentElement.dataset.vtDir
-  delete document.documentElement.dataset.vtOrient
+}
+
+export function getViewportOrientationFromSize(width: number, height: number): ViewportOrientation {
+  return height > width && width < 1024 ? 'portrait' : 'landscape'
 }
 
 export function formatTrackDuration(seconds: number): string {

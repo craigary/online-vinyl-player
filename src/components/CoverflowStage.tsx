@@ -12,16 +12,25 @@ import { flushSync } from 'react-dom'
 
 import { VinylSleeve } from '#/components/VinylSleeve'
 import {
-  ALBUM_HERO_TRANSITION_NAME,
+  cancelAlbumTransition,
+  completeAlbumTransitionSetup,
+  computeShelfSleevePose,
+  getActiveAlbumTransition,
+  startAlbumTransition,
+} from '#/lib/albumTransition'
+import {
   albums,
   catalog,
-  clearViewTransitionContext,
-  consumeShelfReturnState,
+  clamp,
+  clearShelfReturnFlag,
+  computeStageMetrics,
+  getMediaUrl,
+  getOptimizedCoverUrl,
+  isCoverUrlLoaded,
+  isOptimizedCoverUnavailable,
+  peekShelfReturnState,
   saveShelfBeforeAlbumOpen,
-  setViewTransitionContext,
 } from '#/lib/catalog'
-
-type Orientation = 'landscape' | 'portrait'
 
 interface PhysicsState {
   offset: number
@@ -32,6 +41,8 @@ interface PhysicsState {
   tiltY: number
   targetTiltX: number
   targetTiltY: number
+  partProgress: number
+  targetPartProgress: number
   gyroBaseBeta: number | null
   gyroBaseGamma: number | null
 }
@@ -39,10 +50,6 @@ interface PhysicsState {
 interface PointerHistorySample {
   pos: number
   time: number
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
 }
 
 function rubberband(offset: number, min: number, max: number): number {
@@ -61,20 +68,6 @@ function projectOffset(current: number, velocityPerSec: number): number {
   const decelerationRate = 0.996
   const projection = ((velocityPerSec / 1000) * decelerationRate) / (1 - decelerationRate)
   return current + projection * 0.18
-}
-
-function computeSleeveAngleDeg(distance: number): number {
-  const abs = Math.abs(distance)
-  if (abs < 0.0001) {
-    return 90
-  }
-  // Keep sleeves steeper so adjacent covers have crisp air gaps between them
-  const openAmount = 24 * (1 - Math.exp(-abs * 0.65))
-  return 90 - openAmount
-}
-
-function getOrientation(width: number, height: number): Orientation {
-  return height > width && width < 1024 ? 'portrait' : 'landscape'
 }
 
 function isTouchDevice(): boolean {
@@ -136,11 +129,17 @@ export function CoverflowStage() {
   })
 
   const maxIndex = Math.max(0, albums.length - 1)
-  const [returnBootstrap] = useState(() => consumeShelfReturnState())
+  const [returnBootstrap] = useState(() => peekShelfReturnState())
   const initialIndex = clamp(returnBootstrap.offset, 0, maxIndex)
-  const initialReturningIndex = returnBootstrap.returningSlug
+  const hasIncomingHomeTransition = Boolean(
+    returnBootstrap.returningSlug &&
+    getActiveAlbumTransition()?.direction === 'to-home' &&
+    getActiveAlbumTransition()?.album.slug === returnBootstrap.returningSlug
+  )
+  const initialReturningIndex = hasIncomingHomeTransition
     ? albums.findIndex((item) => item.slug === returnBootstrap.returningSlug)
     : -1
+  const initialPartProgress = initialReturningIndex >= 0 ? 1 : 0
 
   const physicsRef = useRef<PhysicsState>({
     offset: initialIndex,
@@ -151,6 +150,8 @@ export function CoverflowStage() {
     tiltY: 0,
     targetTiltX: 0,
     targetTiltY: 0,
+    partProgress: initialPartProgress,
+    targetPartProgress: initialPartProgress,
     gyroBaseBeta: null,
     gyroBaseGamma: null,
   })
@@ -175,16 +176,21 @@ export function CoverflowStage() {
     offset: initialIndex,
     tiltX: 0,
     tiltY: 0,
+    partProgress: initialPartProgress,
     isDragging: false,
   })
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const [transitioningSlug, setTransitioningSlug] = useState<string | null>(
-    returnBootstrap.returningSlug
+  const suppressHoverUntilMoveRef = useRef(initialReturningIndex >= 0)
+  const [hiddenSlug, setHiddenSlug] = useState<string | null>(
+    initialReturningIndex >= 0 ? returnBootstrap.returningSlug : null
   )
   const [partingIndex, setPartingIndex] = useState<number | null>(
     initialReturningIndex >= 0 ? initialReturningIndex : null
   )
-  const [isUnparting, setIsUnparting] = useState(initialReturningIndex >= 0)
+  const [returningBackdropOpacity, setReturningBackdropOpacity] = useState(
+    initialReturningIndex >= 0 ? 1 : 0
+  )
+  const returningAlbum = initialReturningIndex >= 0 ? (albums[initialReturningIndex] ?? null) : null
   const navigateTimerRef = useRef<number | null>(null)
   const [gyroPermissionState, setGyroPermissionState] = useState<'auto' | 'granted' | 'dismissed'>(
     'auto'
@@ -198,14 +204,10 @@ export function CoverflowStage() {
     (!hasPermissionGate || gyroPermissionState === 'granted') &&
     'DeviceOrientationEvent' in window
 
-  const orientation = getOrientation(viewport.width, viewport.height)
-  const sleeveSize =
-    orientation === 'landscape'
-      ? clamp(Math.round(viewport.height * 0.64), 240, 440)
-      : clamp(Math.round(viewport.width * 0.78), 248, 360)
-  const sleeveDepth = Math.round(clamp(sleeveSize * 0.036, 12, 16) / 2) * 2
-  const slotSpacing =
-    orientation === 'landscape' ? Math.round(sleeveSize * 0.39) : Math.round(sleeveSize * 0.4)
+  const { orientation, sleeveSize, sleeveDepth, slotSpacing, perspective } = computeStageMetrics(
+    viewport.width,
+    viewport.height
+  )
 
   const snapToIndex = useCallback(
     (index: number, initialVelocity = 0) => {
@@ -227,23 +229,66 @@ export function CoverflowStage() {
     [maxIndex, reducedMotion]
   )
 
-  // Sync stage viewport dimensions synchronously before paint so View Transition
-  // snapshots capture the exact h-dvh / w-dvw layout on iOS Safari without a 1-frame jump
+  // Sync stage viewport dimensions synchronously before paint and wire any
+  // incoming to-home 3D sleeve flight to land pixel-exact in its shelf slot.
   useIsomorphicLayoutEffect(() => {
     hasClientHydrated = true
 
-    const updateSize = () => {
+    const measureViewport = () => {
       const el = stageRef.current
-      const nextWidth = el?.clientWidth || window.innerWidth
-      const nextHeight = el?.clientHeight || window.innerHeight
+      return {
+        width: el?.clientWidth || window.innerWidth,
+        height: el?.clientHeight || window.innerHeight,
+      }
+    }
+
+    const updateSize = () => {
+      const next = measureViewport()
       setViewport((prev) =>
-        prev.width === nextWidth && prev.height === nextHeight
-          ? prev
-          : { width: nextWidth, height: nextHeight }
+        prev.width === next.width && prev.height === next.height ? prev : next
       )
     }
 
     updateSize()
+
+    if (initialReturningIndex >= 0 && returnBootstrap.returningSlug) {
+      const measured = measureViewport()
+      const metrics = computeStageMetrics(measured.width, measured.height)
+      const distance = initialReturningIndex - initialIndex
+
+      const attached = completeAlbumTransitionSetup(
+        'to-home',
+        returnBootstrap.returningSlug,
+        () =>
+          computeShelfSleevePose({
+            distance,
+            orientation: metrics.orientation,
+            sleeveSize: metrics.sleeveSize,
+            sleeveDepth: metrics.sleeveDepth,
+            slotSpacing: metrics.slotSpacing,
+            stageTiltX: 0,
+            stageTiltY: 0,
+          }),
+        () => {
+          flushSync(() => {
+            setHiddenSlug(null)
+          })
+          physicsRef.current.targetPartProgress = 0
+          if (reducedMotion) {
+            physicsRef.current.partProgress = 0
+            setPartingIndex(null)
+            setRenderState((prev) => ({ ...prev, partProgress: 0 }))
+          }
+        }
+      )
+
+      if (!attached) {
+        setHiddenSlug(null)
+        setPartingIndex(null)
+        physicsRef.current.partProgress = 0
+        physicsRef.current.targetPartProgress = 0
+      }
+    }
 
     const observer =
       typeof ResizeObserver !== 'undefined' && stageRef.current
@@ -258,32 +303,21 @@ export function CoverflowStage() {
       observer?.disconnect()
       window.removeEventListener('resize', updateSize)
     }
-  }, [])
+  }, [initialIndex, initialReturningIndex, reducedMotion, returnBootstrap.returningSlug])
 
-  // Glide neighboring sleeves back in after returning from an album detail page
+  // Smoothly dissolve the detail theme background back into the light shelf
   useEffect(() => {
+    clearShelfReturnFlag()
     if (initialReturningIndex < 0) {
       return
     }
-    const unpartTimer = window.setTimeout(
-      () => {
-        setPartingIndex(null)
-      },
-      reducedMotion ? 0 : 140
-    )
-    const cleanupTimer = window.setTimeout(
-      () => {
-        setIsUnparting(false)
-        setTransitioningSlug(null)
-        clearViewTransitionContext()
-      },
-      reducedMotion ? 50 : 480
-    )
+    const rafId = window.requestAnimationFrame(() => {
+      setReturningBackdropOpacity(0)
+    })
     return () => {
-      window.clearTimeout(unpartTimer)
-      window.clearTimeout(cleanupTimer)
+      window.cancelAnimationFrame(rafId)
     }
-  }, [initialReturningIndex, reducedMotion])
+  }, [initialReturningIndex])
 
   useEffect(() => {
     return () => {
@@ -302,6 +336,7 @@ export function CoverflowStage() {
       if (event.pointerType !== 'mouse') {
         return
       }
+      suppressHoverUntilMoveRef.current = false
       const nx = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1
       const ny = (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1
       physicsRef.current.targetTiltX = clamp(nx, -1, 1)
@@ -377,11 +412,30 @@ export function CoverflowStage() {
         dirty = true
       }
 
+      const partDiff = state.targetPartProgress - state.partProgress
+      if (Math.abs(partDiff) > 0.002) {
+        if (state.targetPartProgress === 1) {
+          // Finish outward parting slightly before the 150ms navigation trigger
+          state.partProgress = Math.min(1, state.partProgress + dt / 0.13)
+        } else {
+          const partLerp = 1 - Math.exp(-11 * dt)
+          state.partProgress += partDiff * partLerp
+        }
+        dirty = true
+      } else if (state.partProgress !== state.targetPartProgress) {
+        state.partProgress = state.targetPartProgress
+        dirty = true
+        if (state.targetPartProgress === 0) {
+          setPartingIndex(null)
+        }
+      }
+
       if (dirty) {
         setRenderState({
           offset: state.offset,
           tiltX: state.tiltX,
           tiltY: state.tiltY,
+          partProgress: state.partProgress,
           isDragging: state.isDragging,
         })
       }
@@ -594,14 +648,35 @@ export function CoverflowStage() {
         className="vinyl-grain-overlay pointer-events-none absolute inset-0"
       />
 
+      {/* Returning detail backdrop dissolve */}
+      {returningAlbum ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-320 ease-out"
+          style={{
+            backgroundColor: returningAlbum.theme.dominant,
+            opacity: returningBackdropOpacity,
+          }}
+        />
+      ) : null}
+
+      {/* Opening ambient tint from clicked album during parting phase */}
+      {partingIndex !== null && initialReturningIndex < 0 && albums[partingIndex] ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundColor: albums[partingIndex].theme.dominant,
+            opacity: 0.24 * renderState.partProgress,
+          }}
+        />
+      ) : null}
+
       {/* 3D Perspective Stage */}
       <div
         className="relative flex h-full w-full items-center justify-center"
         style={{
-          perspective:
-            orientation === 'landscape'
-              ? `${Math.round(sleeveSize * 2.75)}px`
-              : `${Math.round(sleeveSize * 3.1)}px`,
+          perspective: `${perspective}px`,
           perspectiveOrigin: '50% 50%',
         }}
       >
@@ -620,45 +695,29 @@ export function CoverflowStage() {
               return null
             }
 
-            const isCentered = index === activeIndex && Math.abs(distance) < 0.35
             const isHovered = hoveredIndex === index
             const isParted = partingIndex !== null && index !== partingIndex
             const partOffsetPx =
-              partingIndex === null || index === partingIndex
+              !isParted || renderState.partProgress <= 0.001
                 ? 0
-                : index < partingIndex
-                  ? -Math.round(sleeveSize * 0.65)
-                  : Math.round(sleeveSize * 0.65)
+                : (index < partingIndex ? -1 : 1) *
+                  Math.round(sleeveSize * 0.65 * renderState.partProgress)
 
-            const halfSize = sleeveSize / 2
             const sign = distance === 0 ? 1 : Math.sign(distance)
-
-            const angleDeg = computeSleeveAngleDeg(distance)
-
-            const rad = (angleDeg * Math.PI) / 180
-            const cosA = Math.cos(rad)
-            const sinA = Math.sin(rad)
-
-            // Keep outer sleeves slightly stepped back in depth while keeping spines aligned
             const absDist = Math.abs(distance)
-            const spineZ = -Math.min(absDist, 5) * 4
-
+            const pose = computeShelfSleevePose({
+              distance,
+              orientation,
+              sleeveSize,
+              sleeveDepth,
+              slotSpacing,
+              partOffsetPx,
+            })
+            const halfSize = sleeveSize / 2
             const transformValue =
               orientation === 'landscape'
-                ? (() => {
-                    const spineX = distance * slotSpacing + partOffsetPx
-                    const rotateYDeg = distance <= 0 ? angleDeg : -angleDeg
-                    const centerX = spineX + (distance <= 0 ? halfSize * cosA : -halfSize * cosA)
-                    const centerZ = spineZ - halfSize * sinA
-                    return `translate3d(${(centerX - halfSize).toFixed(2)}px, ${(-halfSize).toFixed(2)}px, ${centerZ.toFixed(2)}px) rotateY(${rotateYDeg.toFixed(2)}deg)`
-                  })()
-                : (() => {
-                    const spineY = distance * slotSpacing + partOffsetPx
-                    const rotateXDeg = distance <= 0 ? -angleDeg : angleDeg
-                    const centerY = spineY + (distance <= 0 ? halfSize * cosA : -halfSize * cosA)
-                    const centerZ = spineZ - halfSize * sinA
-                    return `translate3d(${(-halfSize).toFixed(2)}px, ${(centerY - halfSize).toFixed(2)}px, ${centerZ.toFixed(2)}px) rotateX(${rotateXDeg.toFixed(2)}deg)`
-                  })()
+                ? `translate3d(${(pose.centerX - halfSize).toFixed(2)}px, ${(-halfSize).toFixed(2)}px, ${pose.centerZ.toFixed(2)}px) rotateY(${pose.rotateY.toFixed(2)}deg)`
+                : `translate3d(${(-halfSize).toFixed(2)}px, ${(pose.centerY - halfSize).toFixed(2)}px, ${pose.centerZ.toFixed(2)}px) rotateX(${pose.rotateX.toFixed(2)}deg)`
 
             // Use sign for clean z-index ordering away from center
             const zIndex = Math.round(1000 - absDist * 40) + (sign > 0 ? 0 : 1)
@@ -666,20 +725,24 @@ export function CoverflowStage() {
             return (
               <div
                 key={album.slug}
-                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseEnter={() => {
+                  if (!suppressHoverUntilMoveRef.current && hiddenSlug === null) {
+                    setHoveredIndex(index)
+                  }
+                }}
                 onMouseLeave={() => setHoveredIndex((prev) => (prev === index ? null : prev))}
+                onMouseMove={() => {
+                  if (!suppressHoverUntilMoveRef.current && hiddenSlug === null) {
+                    setHoveredIndex((prev) => (prev === index ? prev : index))
+                  }
+                }}
                 style={{
                   position: 'absolute',
                   top: 0,
                   left: 0,
                   transformStyle: 'preserve-3d',
                   transform: transformValue,
-                  transition:
-                    !renderState.isDragging && (partingIndex !== null || isUnparting)
-                      ? 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)'
-                      : undefined,
                   zIndex,
-                  willChange: 'transform',
                 }}
               >
                 <VinylSleeve
@@ -687,11 +750,11 @@ export function CoverflowStage() {
                   artistName={catalog.artist.name}
                   depth={sleeveDepth}
                   distance={distance}
-                  isCentered={isCentered}
-                  isHeroTransitioning={partingIndex === index || transitioningSlug === album.slug}
+                  isHiddenForTransition={hiddenSlug === album.slug}
                   isHovered={
                     isHovered &&
                     !renderState.isDragging &&
+                    hiddenSlug === null &&
                     (partingIndex === null || partingIndex === index)
                   }
                   isParted={isParted}
@@ -703,42 +766,74 @@ export function CoverflowStage() {
                     const currentShelfOffset = physicsRef.current.offset
                     saveShelfBeforeAlbumOpen(currentShelfOffset, album.slug)
 
-                    const supportsViewTransition =
-                      typeof document !== 'undefined' &&
-                      typeof document.startViewTransition === 'function'
-
-                    if (supportsViewTransition) {
-                      setViewTransitionContext('to-album', orientation)
-                    }
-
-                    const triggerNavigation = () => {
-                      if (supportsViewTransition) {
-                        flushSync(() => {
-                          setTransitioningSlug(album.slug)
-                        })
-                      }
+                    if (reducedMotion) {
+                      cancelAlbumTransition()
                       void navigate({
                         to: '/album/$albumSlug',
                         params: { albumSlug: album.slug },
-                        viewTransition: supportsViewTransition,
                       })
-                    }
-
-                    if (reducedMotion || !supportsViewTransition) {
-                      triggerNavigation()
                       return
                     }
 
                     setPartingIndex(index)
-                    navigateTimerRef.current = window.setTimeout(triggerNavigation, 95)
+                    physicsRef.current.targetPartProgress = 1
+
+                    navigateTimerRef.current = window.setTimeout(() => {
+                      const liveOffset = physicsRef.current.offset
+                      const liveDistance = index - liveOffset
+                      const startPose = computeShelfSleevePose({
+                        distance: liveDistance,
+                        orientation,
+                        sleeveSize,
+                        sleeveDepth,
+                        slotSpacing,
+                        stageTiltX,
+                        stageTiltY,
+                      })
+                      if (isHovered) {
+                        const hoverOffset =
+                          orientation === 'landscape' ? -10 : liveDistance <= 0 ? -14 : 14
+                        if (orientation === 'landscape') {
+                          startPose.centerY += hoverOffset
+                        } else {
+                          const rxRad = (startPose.rotateX * Math.PI) / 180
+                          startPose.centerY += hoverOffset * Math.cos(rxRad)
+                          startPose.centerZ += hoverOffset * Math.sin(rxRad)
+                        }
+                      }
+
+                      const optUrl = isOptimizedCoverUnavailable()
+                        ? null
+                        : getOptimizedCoverUrl(album.cover.key)
+                      const rawUrl = getMediaUrl(album.cover.key)
+                      const coverUrl = optUrl ?? rawUrl
+
+                      flushSync(() => {
+                        setHiddenSlug(album.slug)
+                      })
+                      startAlbumTransition({
+                        direction: 'to-album',
+                        album,
+                        artistName: catalog.artist.name,
+                        orientation,
+                        viewport,
+                        perspective,
+                        distance: liveDistance,
+                        coverUrl,
+                        imageLoaded: isCoverUrlLoaded(coverUrl),
+                        startPose,
+                      })
+                      void navigate({
+                        to: '/album/$albumSlug',
+                        params: { albumSlug: album.slug },
+                      })
+                    }, 150)
                   }}
                   orientation={orientation}
+                  partProgress={renderState.partProgress}
                   size={sleeveSize}
                   tiltX={renderState.tiltX}
                   tiltY={renderState.tiltY}
-                  viewTransitionName={
-                    transitioningSlug === album.slug ? ALBUM_HERO_TRANSITION_NAME : undefined
-                  }
                 />
               </div>
             )

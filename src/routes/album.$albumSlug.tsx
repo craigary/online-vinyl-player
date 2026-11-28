@@ -1,23 +1,32 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import {
-  ALBUM_HERO_TRANSITION_NAME,
+  cancelAlbumTransition,
+  completeAlbumTransitionSetup,
+  getActiveAlbumTransition,
+  rectToDetailSleevePose,
+  resolveDetailTargetAngles,
+  startAlbumTransition,
+} from '#/lib/albumTransition'
+import {
   albumMap,
+  albums,
   catalog,
-  clearViewTransitionContext,
+  computeStageMetrics,
   ensureShelfStateForDirectAlbumVisit,
   formatTrackDuration,
   getMediaUrl,
   getOptimizedCoverUrl,
-  getViewportOrientation,
+  getSavedShelfOffset,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
   markCoverUrlLoaded,
   markOptimizedCoverUnavailable,
   markReturningToShelf,
-  setViewTransitionContext,
 } from '#/lib/catalog'
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 export const Route = createFileRoute('/album/$albumSlug')({
   loader: ({ params }) => {
@@ -52,7 +61,14 @@ function AlbumDetailPage() {
   const { album } = Route.useLoaderData()
   const navigate = useNavigate()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const coverButtonRef = useRef<HTMLButtonElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
+  const [hasIncomingTransition] = useState(() => {
+    const tr = getActiveAlbumTransition()
+    return Boolean(tr && tr.direction === 'to-album' && tr.album.slug === album.slug)
+  })
+  const [isCoverRevealed, setIsCoverRevealed] = useState(() => !hasIncomingTransition)
+  const [isContentEntered, setIsContentEntered] = useState(() => !hasIncomingTransition)
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -103,66 +119,147 @@ function AlbumDetailPage() {
     : 'rgba(18, 18, 22, 0.42)'
   const rowHoverClass = album.theme.isDark ? 'hover:bg-white/8' : 'hover:bg-black/6'
 
-  const returnToCoverflow = () => {
+  const returnToCoverflow = useCallback(() => {
+    const reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    cancelAlbumTransition()
     markReturningToShelf(album.slug)
-    setViewTransitionContext('to-home', getViewportOrientation())
-    void navigate({ to: '/', viewTransition: true })
-  }
+
+    const coverEl = coverButtonRef.current
+    if (!reducedMotion && coverEl && typeof window !== 'undefined') {
+      const rect = coverEl.getBoundingClientRect()
+      const viewport = { width: window.innerWidth, height: window.innerHeight }
+      const metrics = computeStageMetrics(viewport.width, viewport.height)
+      const index = albums.findIndex((item) => item.slug === album.slug)
+      const savedOffset = getSavedShelfOffset()
+      const distance = index >= 0 ? index - savedOffset : 0
+      const startAngles = resolveDetailTargetAngles(metrics.orientation)
+
+      startAlbumTransition({
+        direction: 'to-home',
+        album,
+        artistName: catalog.artist.name,
+        orientation: metrics.orientation,
+        viewport,
+        perspective: metrics.perspective,
+        distance,
+        coverUrl,
+        imageLoaded,
+        startPose: rectToDetailSleevePose({
+          rect,
+          viewport,
+          depth: metrics.sleeveDepth,
+          ...startAngles,
+        }),
+      })
+    }
+
+    void navigate({ to: '/' })
+  }, [album, coverUrl, imageLoaded, navigate])
+
+  const returnToCoverflowRef = useRef(returnToCoverflow)
+  useIsomorphicLayoutEffect(() => {
+    returnToCoverflowRef.current = returnToCoverflow
+  })
+
+  useIsomorphicLayoutEffect(() => {
+    const coverEl = coverButtonRef.current
+    if (!hasIncomingTransition || !coverEl) {
+      setIsCoverRevealed(true)
+      setIsContentEntered(true)
+      return
+    }
+
+    const rect = coverEl.getBoundingClientRect()
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+
+    const attached = completeAlbumTransitionSetup(
+      'to-album',
+      album.slug,
+      (tr) => {
+        const targetAngles = resolveDetailTargetAngles(tr.orientation)
+        return rectToDetailSleevePose({
+          rect,
+          viewport,
+          depth: tr.startPose.depth,
+          ...targetAngles,
+        })
+      },
+      () => {
+        setIsCoverRevealed(true)
+      }
+    )
+
+    if (!attached) {
+      setIsCoverRevealed(true)
+      setIsContentEntered(true)
+      return
+    }
+
+    const rafId = window.requestAnimationFrame(() => {
+      setIsContentEntered(true)
+    })
+    return () => {
+      window.cancelAnimationFrame(rafId)
+    }
+  }, [album.slug, hasIncomingTransition])
 
   useEffect(() => {
     ensureShelfStateForDirectAlbumVisit(album.slug)
 
-    // Route keyboard focus to the new page heading after View Transition settles
+    // Route keyboard focus to the new page heading after navigation settles
     headingRef.current?.focus({ preventScroll: true })
-
-    // Clear incoming to-album transition context once settled so browser back / Safari swipe-back
-    // never inherits stale data-vt-dir="to-album" attributes.
-    const clearTimer = window.setTimeout(() => {
-      clearViewTransitionContext()
-    }, 480)
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        markReturningToShelf(album.slug)
-        setViewTransitionContext('to-home', getViewportOrientation())
-        void navigate({ to: '/', viewTransition: true })
+        returnToCoverflowRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
-      window.clearTimeout(clearTimer)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [album.slug, navigate])
+  }, [album.slug])
 
   return (
     <main
-      className="h-dvh w-dvw overflow-y-auto landscape:overflow-hidden"
+      className="relative h-dvh w-dvw overflow-y-auto landscape:overflow-hidden"
       style={{
-        backgroundColor: album.theme.dominant,
+        backgroundColor: '#e4e5e9',
         color: textColor,
       }}
     >
-      <div className="mx-auto flex min-h-full max-w-6xl flex-col items-center gap-8 px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(40px,env(safe-area-inset-bottom))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10">
+      {/* Album dominant background fades in smoothly over the shelf backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 transition-opacity duration-360 ease-out"
+        style={{
+          backgroundColor: album.theme.dominant,
+          opacity: isContentEntered ? 1 : 0,
+        }}
+      />
+
+      <div className="relative z-10 mx-auto flex min-h-full max-w-6xl flex-col items-center gap-8 px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(40px,env(safe-area-inset-bottom))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
         <section className="flex shrink-0 flex-col items-center justify-center landscape:w-[42%]">
           <button
             aria-label={`返回封面墙（${album.title}）`}
-            className="group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 shadow-[0_24px_60px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)]"
+            className="group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)]"
             onClick={returnToCoverflow}
+            ref={coverButtonRef}
             style={{
               outlineColor: textColor,
+              visibility: isCoverRevealed ? 'visible' : 'hidden',
+              boxShadow: isCoverRevealed ? '0 24px 60px rgba(0,0,0,0.28)' : 'none',
             }}
             type="button"
           >
-            {/* Keep view-transition-name on the inner shadowless box so Safari's snapshot
-                bounds match the shelf cover without outer box-shadow ink overflow. */}
             <div
               className="relative h-full w-full overflow-hidden rounded-md"
               style={{
                 backgroundColor: album.theme.accent,
-                viewTransitionName: ALBUM_HERO_TRANSITION_NAME,
               }}
             >
               {!imageLoaded ? (
@@ -221,11 +318,12 @@ function AlbumDetailPage() {
           </button>
 
           <button
-            className="mt-7 min-w-36 cursor-pointer rounded-full border px-10 py-2.5 text-sm font-semibold tracking-wide transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97]"
+            className="mt-7 min-w-36 cursor-pointer rounded-full border px-10 py-2.5 text-sm font-semibold tracking-wide transition-[transform,opacity] duration-320 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97]"
             style={{
               borderColor: buttonBorderColor,
               color: textColor,
               outlineColor: textColor,
+              opacity: isContentEntered ? 1 : 0,
             }}
             type="button"
           >
@@ -234,7 +332,10 @@ function AlbumDetailPage() {
         </section>
 
         {/* Right (landscape) / Bottom (portrait): Album Title + Tracklist */}
-        <section className="flex w-full min-w-0 flex-1 flex-col landscape:h-full landscape:max-h-[82dvh] landscape:overflow-hidden">
+        <section
+          className="flex w-full min-w-0 flex-1 flex-col transition-opacity duration-360 ease-out landscape:h-full landscape:max-h-[82dvh] landscape:overflow-hidden"
+          style={{ opacity: isContentEntered ? 1 : 0 }}
+        >
           <header className="mb-4 shrink-0 text-center landscape:text-left">
             <h1
               className="text-xl font-semibold tracking-tight focus:outline-none landscape:text-2xl"

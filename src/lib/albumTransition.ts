@@ -1,0 +1,248 @@
+import type { Album, ViewportOrientation } from '#/lib/catalog'
+
+export interface Sleeve3DPose {
+  centerX: number
+  centerY: number
+  centerZ: number
+  size: number
+  depth: number
+  rotateX: number
+  rotateY: number
+  rotateZ: number
+  stageTiltX: number
+  stageTiltY: number
+  borderRadius: number
+  shadeStrength: number
+  shadowStrength: number
+}
+
+export interface AlbumTransitionState {
+  id: number
+  direction: 'to-album' | 'to-home'
+  album: Album
+  artistName: string
+  orientation: ViewportOrientation
+  viewport: { width: number; height: number }
+  perspective: number
+  distance: number
+  coverUrl: string | null
+  imageLoaded: boolean
+  startPose: Sleeve3DPose
+  endPose: Sleeve3DPose | null
+  onComplete: (() => void) | null
+}
+
+let nextTransitionId = 1
+let activeTransition: AlbumTransitionState | null = null
+const listeners = new Set<() => void>()
+
+function emitChange(): void {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+export function subscribeAlbumTransition(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function getActiveAlbumTransition(): AlbumTransitionState | null {
+  return activeTransition
+}
+
+export function startAlbumTransition(
+  config: Omit<AlbumTransitionState, 'id' | 'endPose' | 'onComplete'>
+): number {
+  const id = nextTransitionId++
+  activeTransition = {
+    ...config,
+    id,
+    endPose: null,
+    onComplete: null,
+  }
+  emitChange()
+  return id
+}
+
+export function completeAlbumTransitionSetup(
+  direction: 'to-album' | 'to-home',
+  albumSlug: string,
+  resolveEndPose: (current: AlbumTransitionState) => Sleeve3DPose,
+  onComplete: () => void
+): boolean {
+  if (
+    !activeTransition ||
+    activeTransition.direction !== direction ||
+    activeTransition.album.slug !== albumSlug
+  ) {
+    return false
+  }
+  activeTransition = {
+    ...activeTransition,
+    endPose: resolveEndPose(activeTransition),
+    onComplete,
+  }
+  emitChange()
+  return true
+}
+
+export function finishAlbumTransition(id: number): void {
+  if (!activeTransition || activeTransition.id !== id) {
+    return
+  }
+  const callback = activeTransition.onComplete
+  activeTransition = null
+  emitChange()
+  callback?.()
+}
+
+export function cancelAlbumTransition(): void {
+  if (!activeTransition) {
+    return
+  }
+  const callback = activeTransition.onComplete
+  activeTransition = null
+  emitChange()
+  callback?.()
+}
+
+export function computeSleeveAngleDeg(distance: number): number {
+  const abs = Math.abs(distance)
+  // Stay slightly below 90deg so the 3D transform matrix remains invertible
+  // for pointer hit-testing on the centered spine in Safari and Chrome.
+  if (abs < 0.0001) {
+    return 89.2
+  }
+  // Keep sleeves steeper so adjacent covers have crisp air gaps between them
+  const openAmount = 24 * (1 - Math.exp(-abs * 0.65))
+  return 89.2 - openAmount
+}
+
+export function computeShelfSleevePose(params: {
+  distance: number
+  orientation: ViewportOrientation
+  sleeveSize: number
+  sleeveDepth: number
+  slotSpacing: number
+  partOffsetPx?: number
+  stageTiltX?: number
+  stageTiltY?: number
+}): Sleeve3DPose {
+  const {
+    distance,
+    orientation,
+    sleeveSize,
+    sleeveDepth,
+    slotSpacing,
+    partOffsetPx = 0,
+    stageTiltX = 0,
+    stageTiltY = 0,
+  } = params
+  const halfSize = sleeveSize / 2
+  const angleDeg = computeSleeveAngleDeg(distance)
+  const rad = (angleDeg * Math.PI) / 180
+  const cosA = Math.cos(rad)
+  const sinA = Math.sin(rad)
+  const absDist = Math.abs(distance)
+  const spineZ = -Math.min(absDist, 5) * 4
+
+  if (orientation === 'landscape') {
+    const spineX = distance * slotSpacing + partOffsetPx
+    const rotateYDeg = distance <= 0 ? angleDeg : -angleDeg
+    const centerX = spineX + (distance <= 0 ? halfSize * cosA : -halfSize * cosA)
+    const centerZ = spineZ - halfSize * sinA
+    return {
+      centerX,
+      centerY: 0,
+      centerZ,
+      size: sleeveSize,
+      depth: sleeveDepth,
+      rotateX: 0,
+      rotateY: rotateYDeg,
+      rotateZ: 0,
+      stageTiltX,
+      stageTiltY,
+      borderRadius: 0,
+      shadeStrength: 1,
+      shadowStrength: 0,
+    }
+  }
+
+  const spineY = distance * slotSpacing + partOffsetPx
+  const rotateXDeg = distance <= 0 ? -angleDeg : angleDeg
+  const centerY = spineY + (distance <= 0 ? halfSize * cosA : -halfSize * cosA)
+  const centerZ = spineZ - halfSize * sinA
+  return {
+    centerX: 0,
+    centerY,
+    centerZ,
+    size: sleeveSize,
+    depth: sleeveDepth,
+    rotateX: rotateXDeg,
+    rotateY: 0,
+    rotateZ: 0,
+    stageTiltX,
+    stageTiltY,
+    borderRadius: 0,
+    shadeStrength: 1,
+    shadowStrength: 0,
+  }
+}
+
+/**
+ * Convert a 2D detail-page cover DOMRect into a 3D pose whose front face
+ * (`translateZ(+depth / 2)`) lands on the `z = 0` plane at exact pixel parity.
+ */
+export function rectToDetailSleevePose(params: {
+  rect: DOMRect
+  viewport: { width: number; height: number }
+  depth: number
+  rotateX?: number
+  rotateY?: number
+  rotateZ?: number
+}): Sleeve3DPose {
+  const { rect, viewport, depth, rotateX = 0, rotateY = 0, rotateZ = 0 } = params
+  return {
+    centerX: rect.left + rect.width / 2 - viewport.width / 2,
+    centerY: rect.top + rect.height / 2 - viewport.height / 2,
+    centerZ: -depth / 2,
+    size: rect.width,
+    depth,
+    rotateX,
+    rotateY,
+    rotateZ,
+    stageTiltX: 0,
+    stageTiltY: 0,
+    borderRadius: 6,
+    shadeStrength: 0,
+    shadowStrength: 1,
+  }
+}
+
+export interface TargetAngles {
+  rotateX: number
+  rotateY: number
+  rotateZ: number
+}
+
+/**
+ * Resolve the target flat angle on the detail page along the shortest 3D turn
+ * (no 360° flip to the back face) while gliding from any shelf slot.
+ */
+export function resolveDetailTargetAngles(orientation: ViewportOrientation): TargetAngles {
+  if (orientation === 'landscape') {
+    return {
+      rotateX: 0,
+      rotateY: 0,
+      rotateZ: 0,
+    }
+  }
+  return {
+    rotateX: 0,
+    rotateY: 0,
+    rotateZ: -90,
+  }
+}
