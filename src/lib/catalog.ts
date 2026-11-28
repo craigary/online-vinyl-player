@@ -83,3 +83,143 @@ export function getMediaUrl(key: string): string | null {
   }
   return `${MEDIA_BASE_URL}/${encodeR2Key(key)}`
 }
+
+export interface CoverImageOptions {
+  /** Max width/height in physical pixels (default: 960). */
+  maxSize?: number
+  /** Compression quality 1–100 (default: 80). */
+  quality?: number
+  /** Output format (default: 'auto' for AVIF/WebP negotiation). */
+  format?: 'auto' | 'jpeg' | 'webp' | 'avif'
+}
+
+/**
+ * Build a Cloudflare Image Transformations URL (`/cdn-cgi/image/...`) on the
+ * media custom domain to cap dimensions and compress album covers on the fly.
+ * Uses a fixed default maxSize so Coverflow and detail views share the same
+ * browser cache entry and stay well within Cloudflare's free monthly quota.
+ */
+export function getOptimizedCoverUrl(key: string, options: CoverImageOptions = {}): string | null {
+  if (!MEDIA_BASE_URL) {
+    return null
+  }
+  const { maxSize = 960, quality = 80, format = 'auto' } = options
+  const params = `width=${maxSize},height=${maxSize},fit=scale-down,quality=${quality},format=${format}`
+  return `${MEDIA_BASE_URL}/cdn-cgi/image/${params}/${encodeR2Key(key)}`
+}
+
+let optimizedCoverUnavailable = false
+const loadedCoverUrls = new Set<string>()
+
+export function isOptimizedCoverUnavailable(): boolean {
+  return optimizedCoverUnavailable
+}
+
+export function markOptimizedCoverUnavailable(): void {
+  optimizedCoverUnavailable = true
+}
+
+export function isCoverUrlLoaded(url: string | null): boolean {
+  return url !== null && loadedCoverUrls.has(url)
+}
+
+export function markCoverUrlLoaded(url: string | null): void {
+  if (url) {
+    loadedCoverUrls.add(url)
+  }
+}
+
+export const ALBUM_HERO_TRANSITION_NAME = 'album-cover-hero'
+
+export type ViewTransitionDirection = 'to-album' | 'to-home'
+export type ViewTransitionOrientation = 'landscape' | 'portrait'
+
+interface ShelfReturnState {
+  offset: number
+  albumSlug: string | null
+  returning: boolean
+}
+
+const shelfReturnState: ShelfReturnState = {
+  offset: Math.min(4, Math.max(0, albums.length - 1)),
+  albumSlug: null,
+  returning: false,
+}
+
+export function getSavedShelfOffset(): number {
+  return shelfReturnState.offset
+}
+
+export function saveShelfBeforeAlbumOpen(offset: number, albumSlug: string): void {
+  if (albums.length === 0) {
+    return
+  }
+  shelfReturnState.offset = Math.min(albums.length - 1, Math.max(0, offset))
+  shelfReturnState.albumSlug = albumSlug
+  shelfReturnState.returning = false
+}
+
+export function ensureShelfStateForDirectAlbumVisit(albumSlug: string): void {
+  if (shelfReturnState.albumSlug === albumSlug) {
+    return
+  }
+  const index = albums.findIndex((item) => item.slug === albumSlug)
+  if (index !== -1) {
+    shelfReturnState.offset = index
+    shelfReturnState.albumSlug = albumSlug
+  }
+}
+
+export function markReturningToShelf(albumSlug: string): void {
+  shelfReturnState.albumSlug = albumSlug
+  shelfReturnState.returning = true
+}
+
+export interface ShelfReturnSnapshot {
+  offset: number
+  returningSlug: string | null
+}
+
+export function consumeShelfReturnState(): ShelfReturnSnapshot {
+  const returningSlug = shelfReturnState.returning ? shelfReturnState.albumSlug : null
+  shelfReturnState.returning = false
+  return {
+    offset: shelfReturnState.offset,
+    returningSlug,
+  }
+}
+
+export function getViewportOrientation(): ViewTransitionOrientation {
+  if (typeof window === 'undefined') {
+    return 'landscape'
+  }
+  return window.innerHeight > window.innerWidth && window.innerWidth < 1024
+    ? 'portrait'
+    : 'landscape'
+}
+
+export function setViewTransitionContext(
+  direction: ViewTransitionDirection,
+  orientation: ViewTransitionOrientation
+): void {
+  if (typeof document === 'undefined') {
+    return
+  }
+  document.documentElement.dataset.vtDir = direction
+  document.documentElement.dataset.vtOrient = orientation
+}
+
+export function clearViewTransitionContext(): void {
+  if (typeof document === 'undefined') {
+    return
+  }
+  delete document.documentElement.dataset.vtDir
+  delete document.documentElement.dataset.vtOrient
+}
+
+export function formatTrackDuration(seconds: number): string {
+  const rounded = Math.max(0, Math.round(seconds))
+  const mins = Math.floor(rounded / 60)
+  const secs = rounded % 60
+  return `${mins}'${String(secs).padStart(2, '0')}"`
+}
