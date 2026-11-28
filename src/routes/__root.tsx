@@ -14,6 +14,7 @@ export const Route = createRootRoute({
         name: 'viewport',
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
+      { name: 'theme-color', content: '#e4e5e9' },
       { title: '李志 · Online Vinyl Player' },
     ],
     links: [

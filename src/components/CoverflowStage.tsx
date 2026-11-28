@@ -167,11 +167,13 @@ export function CoverflowStage() {
     () => false
   )
 
-  const [viewport, setViewport] = useState(() =>
+  const [viewport, setViewport] = useState<{ width: number; height: number } | null>(() =>
     hasClientHydrated && typeof window !== 'undefined'
       ? { width: window.innerWidth, height: window.innerHeight }
-      : { width: 1280, height: 800 }
+      : null
   )
+  const resolvedViewport = viewport ?? { width: 1280, height: 800 }
+  const isViewportReady = viewport !== null
   const [renderState, setRenderState] = useState({
     offset: initialIndex,
     tiltX: 0,
@@ -205,8 +207,8 @@ export function CoverflowStage() {
     'DeviceOrientationEvent' in window
 
   const { orientation, sleeveSize, sleeveDepth, slotSpacing, perspective } = computeStageMetrics(
-    viewport.width,
-    viewport.height
+    resolvedViewport.width,
+    resolvedViewport.height
   )
 
   const snapToIndex = useCallback(
@@ -234,18 +236,15 @@ export function CoverflowStage() {
   useIsomorphicLayoutEffect(() => {
     hasClientHydrated = true
 
-    const measureViewport = () => {
-      const el = stageRef.current
-      return {
-        width: el?.clientWidth || window.innerWidth,
-        height: el?.clientHeight || window.innerHeight,
-      }
-    }
+    const measureViewport = () => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    })
 
     const updateSize = () => {
       const next = measureViewport()
       setViewport((prev) =>
-        prev.width === next.width && prev.height === next.height ? prev : next
+        prev && prev.width === next.width && prev.height === next.height ? prev : next
       )
     }
 
@@ -305,17 +304,21 @@ export function CoverflowStage() {
     }
   }, [initialIndex, initialReturningIndex, reducedMotion, returnBootstrap.returningSlug])
 
-  // Smoothly dissolve the detail theme background back into the light shelf
+  // Smoothly dissolve the detail theme background back into the shelf
   useEffect(() => {
     clearShelfReturnFlag()
     if (initialReturningIndex < 0) {
       return
     }
-    const rafId = window.requestAnimationFrame(() => {
-      setReturningBackdropOpacity(0)
+    let innerRafId = 0
+    const outerRafId = window.requestAnimationFrame(() => {
+      innerRafId = window.requestAnimationFrame(() => {
+        setReturningBackdropOpacity(0)
+      })
     })
     return () => {
-      window.cancelAnimationFrame(rafId)
+      window.cancelAnimationFrame(outerRafId)
+      window.cancelAnimationFrame(innerRafId)
     }
   }, [initialReturningIndex])
 
@@ -617,14 +620,14 @@ export function CoverflowStage() {
   return (
     <main
       aria-label={`${catalog.artist.name} 专辑黑胶封面墙`}
-      className="relative h-dvh w-dvw overflow-hidden select-none"
+      className="relative h-lvh w-full overflow-x-clip overscroll-none select-none landscape:overflow-hidden"
       onPointerCancel={handlePointerUpOrCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUpOrCancel}
       ref={stageRef}
       style={{
-        touchAction: orientation === 'landscape' ? 'pan-y' : 'pan-x',
+        touchAction: 'none',
         background:
           'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
       }}
@@ -652,7 +655,7 @@ export function CoverflowStage() {
       {returningAlbum ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-320 ease-out"
+          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-360 ease-out"
           style={{
             backgroundColor: returningAlbum.theme.dominant,
             opacity: returningBackdropOpacity,
@@ -660,24 +663,13 @@ export function CoverflowStage() {
         />
       ) : null}
 
-      {/* Opening ambient tint from clicked album during parting phase */}
-      {partingIndex !== null && initialReturningIndex < 0 && albums[partingIndex] ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundColor: albums[partingIndex].theme.dominant,
-            opacity: 0.24 * renderState.partProgress,
-          }}
-        />
-      ) : null}
-
       {/* 3D Perspective Stage */}
       <div
-        className="relative flex h-full w-full items-center justify-center"
+        className="relative flex h-dvh w-full items-center justify-center"
         style={{
           perspective: `${perspective}px`,
           perspectiveOrigin: '50% 50%',
+          opacity: isViewportReady ? 1 : 0,
         }}
       >
         <div
@@ -816,7 +808,7 @@ export function CoverflowStage() {
                         album,
                         artistName: catalog.artist.name,
                         orientation,
-                        viewport,
+                        viewport: resolvedViewport,
                         perspective,
                         distance: liveDistance,
                         coverUrl,
@@ -853,7 +845,7 @@ export function CoverflowStage() {
       ) : null}
 
       {/* Minimal unobtrusive album index indicator for orientation */}
-      {activeAlbum ? (
+      {activeAlbum && isViewportReady ? (
         <div
           aria-live="polite"
           className={`pointer-events-none fixed z-20 text-xs font-medium tracking-wide text-neutral-600/80 ${

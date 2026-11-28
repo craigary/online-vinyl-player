@@ -49,6 +49,7 @@ export const Route = createFileRoute('/album/$albumSlug')({
     return {
       meta: [
         { title: `${album.title} · ${catalog.artist.name}` },
+        { name: 'theme-color', content: album.theme.dominant },
         { property: 'og:title', content: `${album.title} — ${catalog.artist.name}` },
         ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
       ],
@@ -164,6 +165,7 @@ function AlbumDetailPage() {
   })
 
   useIsomorphicLayoutEffect(() => {
+    window.scrollTo(0, 0)
     const coverEl = coverButtonRef.current
     if (!hasIncomingTransition || !coverEl) {
       setIsCoverRevealed(true)
@@ -197,11 +199,15 @@ function AlbumDetailPage() {
       return
     }
 
-    const rafId = window.requestAnimationFrame(() => {
-      setIsContentEntered(true)
+    let innerRafId = 0
+    const outerRafId = window.requestAnimationFrame(() => {
+      innerRafId = window.requestAnimationFrame(() => {
+        setIsContentEntered(true)
+      })
     })
     return () => {
-      window.cancelAnimationFrame(rafId)
+      window.cancelAnimationFrame(outerRafId)
+      window.cancelAnimationFrame(innerRafId)
     }
   }, [album.slug, hasIncomingTransition])
 
@@ -223,25 +229,41 @@ function AlbumDetailPage() {
     }
   }, [album.slug])
 
+  useEffect(() => {
+    const html = document.documentElement
+    const body = document.body
+    const prevHtmlBg = html.style.backgroundColor
+    const prevBodyBg = body.style.backgroundColor
+
+    if (!hasIncomingTransition) {
+      const prevHtmlTransition = html.style.transition
+      const prevBodyTransition = body.style.transition
+      html.style.transition = 'none'
+      body.style.transition = 'none'
+      html.style.backgroundColor = album.theme.dominant
+      body.style.backgroundColor = album.theme.dominant
+      void html.offsetHeight
+      html.style.transition = prevHtmlTransition
+      body.style.transition = prevBodyTransition
+    } else {
+      html.style.backgroundColor = album.theme.dominant
+      body.style.backgroundColor = album.theme.dominant
+    }
+
+    return () => {
+      html.style.backgroundColor = prevHtmlBg
+      body.style.backgroundColor = prevBodyBg
+    }
+  }, [album.theme.dominant, hasIncomingTransition])
+
   return (
     <main
-      className="relative h-dvh w-dvw overflow-y-auto landscape:overflow-hidden"
+      className="relative min-h-dvh w-full landscape:h-dvh landscape:overflow-hidden"
       style={{
-        backgroundColor: '#e4e5e9',
         color: textColor,
       }}
     >
-      {/* Album dominant background fades in smoothly over the shelf backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 transition-opacity duration-360 ease-out"
-        style={{
-          backgroundColor: album.theme.dominant,
-          opacity: isContentEntered ? 1 : 0,
-        }}
-      />
-
-      <div className="relative z-10 mx-auto flex min-h-full max-w-6xl flex-col items-center gap-8 px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(40px,env(safe-area-inset-bottom))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-8 px-6 pt-[max(32px,env(safe-area-inset-top,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
         <section className="flex shrink-0 flex-col items-center justify-center landscape:w-[42%]">
           <button

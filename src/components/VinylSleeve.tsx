@@ -244,7 +244,6 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           className="relative h-full w-full"
           style={{
             transform: orientation === 'portrait' ? 'rotate(90deg)' : undefined,
-            transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
           {!imageLoaded ? fallbackCover : null}
