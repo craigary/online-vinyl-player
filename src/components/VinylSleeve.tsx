@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 
 import {
   getMediaUrl,
@@ -55,6 +55,7 @@ export const VinylSleeve = memo(function VinylSleeve({
   viewTransitionName,
   onSelect,
 }: VinylSleeveProps) {
+  const imgRef = useRef<HTMLImageElement>(null)
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -64,6 +65,38 @@ export const VinylSleeve = memo(function VinylSleeve({
   )
   const showImage = coverUrl !== null && imgStatus !== 'error'
   const imageLoaded = showImage && imgStatus === 'loaded'
+
+  // Recover if the SSR <img> already loaded or errored before React hydrated
+  useEffect(() => {
+    const img = imgRef.current
+    if (!img || !img.complete || imgStatus !== 'idle') {
+      return
+    }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) {
+        return
+      }
+      if (img.naturalWidth > 0) {
+        markCoverUrlLoaded(coverUrl)
+        setImgStatus('loaded')
+      } else if (
+        !useRawFallback &&
+        optimizedCoverUrl &&
+        rawCoverUrl &&
+        optimizedCoverUrl !== rawCoverUrl
+      ) {
+        markOptimizedCoverUnavailable()
+        setUseRawFallback(true)
+        setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
+      } else {
+        setImgStatus('error')
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [coverUrl, imgStatus, optimizedCoverUrl, rawCoverUrl, useRawFallback])
 
   const textColor = getSpineTextColor(album.theme.isDark)
   const mutedColor = getSpineMutedColor(album.theme.isDark)
@@ -184,7 +217,9 @@ export const VinylSleeve = memo(function VinylSleeve({
               ? 'translate3d(0, -10px, 0)'
               : `translate3d(0, ${distance <= 0 ? -14 : 14}px, 0)`
             : 'translate3d(0, 0, 0)',
-          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: isHeroTransitioning
+            ? undefined
+            : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {/* Front album cover */}
@@ -193,6 +228,7 @@ export const VinylSleeve = memo(function VinylSleeve({
           style={{
             transform: `translateZ(${halfDepth}px)`,
             backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
             boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.18)',
             backgroundColor: album.theme.dominant,
             filter: faceBlurFilter,
@@ -237,6 +273,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                   markCoverUrlLoaded(coverUrl)
                   setImgStatus('loaded')
                 }}
+                ref={imgRef}
                 src={coverUrl}
               />
             ) : null}
@@ -282,6 +319,7 @@ export const VinylSleeve = memo(function VinylSleeve({
           style={{
             transform: `rotateY(180deg) translateZ(${halfDepth}px)`,
             backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
             backgroundColor: album.theme.dominant,
             filter: 'brightness(0.76)',
           }}
@@ -299,6 +337,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginLeft: -halfDepth,
                 transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 backgroundImage: `linear-gradient(90deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
@@ -330,6 +369,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginLeft: -halfDepth,
                 transform: `translateX(${halfSize}px) rotateY(90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 backgroundImage: `linear-gradient(90deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
@@ -361,6 +401,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginTop: -halfDepth,
                 transform: `translateY(${-halfSize}px) rotateX(90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 filter: 'brightness(1.08)',
               }}
@@ -374,6 +415,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginTop: -halfDepth,
                 transform: `translateY(${halfSize}px) rotateX(-90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 filter: 'brightness(0.68)',
               }}
@@ -391,6 +433,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginTop: -halfDepth,
                 transform: `translateY(${-halfSize}px) rotateX(90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 backgroundImage: `linear-gradient(180deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
                 boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
@@ -413,6 +456,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginTop: -halfDepth,
                 transform: `translateY(${halfSize}px) rotateX(-90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 backgroundImage: `linear-gradient(180deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
                 boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
@@ -435,6 +479,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginLeft: -halfDepth,
                 transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 filter: 'brightness(0.88)',
               }}
@@ -448,6 +493,7 @@ export const VinylSleeve = memo(function VinylSleeve({
                 marginLeft: -halfDepth,
                 transform: `translateX(${halfSize}px) rotateY(90deg)`,
                 backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
                 backgroundColor: album.theme.dominant,
                 filter: 'brightness(0.75)',
               }}

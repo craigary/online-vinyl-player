@@ -5,6 +5,7 @@ import {
   ALBUM_HERO_TRANSITION_NAME,
   albumMap,
   catalog,
+  clearViewTransitionContext,
   ensureShelfStateForDirectAlbumVisit,
   formatTrackDuration,
   getMediaUrl,
@@ -51,6 +52,7 @@ function AlbumDetailPage() {
   const { album } = Route.useLoaderData()
   const navigate = useNavigate()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -60,6 +62,38 @@ function AlbumDetailPage() {
   )
   const showImage = coverUrl !== null && imgStatus !== 'error'
   const imageLoaded = showImage && imgStatus === 'loaded'
+
+  // Recover if the SSR <img> already loaded or errored before React hydrated
+  useEffect(() => {
+    const img = imgRef.current
+    if (!img || !img.complete || imgStatus !== 'idle') {
+      return
+    }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) {
+        return
+      }
+      if (img.naturalWidth > 0) {
+        markCoverUrlLoaded(coverUrl)
+        setImgStatus('loaded')
+      } else if (
+        !useRawFallback &&
+        optimizedCoverUrl &&
+        rawCoverUrl &&
+        optimizedCoverUrl !== rawCoverUrl
+      ) {
+        markOptimizedCoverUnavailable()
+        setUseRawFallback(true)
+        setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
+      } else {
+        setImgStatus('error')
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [coverUrl, imgStatus, optimizedCoverUrl, rawCoverUrl, useRawFallback])
 
   const textColor = album.theme.isDark ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
   const mutedColor = album.theme.isDark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(18, 18, 22, 0.56)'
@@ -81,6 +115,12 @@ function AlbumDetailPage() {
     // Route keyboard focus to the new page heading after View Transition settles
     headingRef.current?.focus({ preventScroll: true })
 
+    // Clear incoming to-album transition context once settled so browser back / Safari swipe-back
+    // never inherits stale data-vt-dir="to-album" attributes.
+    const clearTimer = window.setTimeout(() => {
+      clearViewTransitionContext()
+    }, 480)
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -90,7 +130,10 @@ function AlbumDetailPage() {
       }
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      window.clearTimeout(clearTimer)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [album.slug, navigate])
 
   return (
@@ -106,66 +149,75 @@ function AlbumDetailPage() {
         <section className="flex shrink-0 flex-col items-center justify-center landscape:w-[42%]">
           <button
             aria-label={`返回封面墙（${album.title}）`}
-            className="group relative aspect-square w-[min(74dvw,320px)] cursor-pointer overflow-hidden rounded-md border-0 p-0 shadow-[0_24px_60px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)]"
+            className="group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 shadow-[0_24px_60px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)]"
             onClick={returnToCoverflow}
             style={{
-              backgroundColor: album.theme.accent,
-              viewTransitionName: ALBUM_HERO_TRANSITION_NAME,
               outlineColor: textColor,
             }}
             type="button"
           >
-            {!imageLoaded ? (
-              <div
-                className="flex h-full w-full flex-col justify-between p-6 text-left select-none"
-                style={{
-                  background: `radial-gradient(circle at 28% 24%, ${album.theme.accent}, ${album.theme.dominant} 72%)`,
-                }}
-              >
-                <span className="text-xs tracking-widest uppercase" style={{ color: mutedColor }}>
-                  {album.releaseDate}
-                </span>
-                <div>
-                  <p className="text-xs tracking-wider uppercase" style={{ color: mutedColor }}>
-                    {catalog.artist.name}
-                  </p>
-                  <p className="font-album-title mt-1 text-2xl leading-tight tracking-tight">
-                    {album.title}
-                  </p>
+            {/* Keep view-transition-name on the inner shadowless box so Safari's snapshot
+                bounds match the shelf cover without outer box-shadow ink overflow. */}
+            <div
+              className="relative h-full w-full overflow-hidden rounded-md"
+              style={{
+                backgroundColor: album.theme.accent,
+                viewTransitionName: ALBUM_HERO_TRANSITION_NAME,
+              }}
+            >
+              {!imageLoaded ? (
+                <div
+                  className="flex h-full w-full flex-col justify-between p-6 text-left select-none"
+                  style={{
+                    background: `radial-gradient(circle at 28% 24%, ${album.theme.accent}, ${album.theme.dominant} 72%)`,
+                  }}
+                >
+                  <span className="text-xs tracking-widest uppercase" style={{ color: mutedColor }}>
+                    {album.releaseDate}
+                  </span>
+                  <div>
+                    <p className="text-xs tracking-wider uppercase" style={{ color: mutedColor }}>
+                      {catalog.artist.name}
+                    </p>
+                    <p className="font-album-title mt-1 text-2xl leading-tight tracking-tight">
+                      {album.title}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {showImage ? (
-              <img
-                alt={`${album.title} 专辑封面`}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-                  imageLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-                decoding={imageLoaded ? 'sync' : 'async'}
-                draggable={false}
-                fetchPriority="high"
-                onError={() => {
-                  if (
-                    !useRawFallback &&
-                    optimizedCoverUrl &&
-                    rawCoverUrl &&
-                    optimizedCoverUrl !== rawCoverUrl
-                  ) {
-                    markOptimizedCoverUnavailable()
-                    setUseRawFallback(true)
-                    setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
-                  } else {
-                    setImgStatus('error')
-                  }
-                }}
-                onLoad={() => {
-                  markCoverUrlLoaded(coverUrl)
-                  setImgStatus('loaded')
-                }}
-                src={coverUrl}
-              />
-            ) : null}
+              {showImage ? (
+                <img
+                  alt={`${album.title} 专辑封面`}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                    imageLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  decoding={imageLoaded ? 'sync' : 'async'}
+                  draggable={false}
+                  fetchPriority="high"
+                  onError={() => {
+                    if (
+                      !useRawFallback &&
+                      optimizedCoverUrl &&
+                      rawCoverUrl &&
+                      optimizedCoverUrl !== rawCoverUrl
+                    ) {
+                      markOptimizedCoverUnavailable()
+                      setUseRawFallback(true)
+                      setImgStatus(isCoverUrlLoaded(rawCoverUrl) ? 'loaded' : 'idle')
+                    } else {
+                      setImgStatus('error')
+                    }
+                  }}
+                  onLoad={() => {
+                    markCoverUrlLoaded(coverUrl)
+                    setImgStatus('loaded')
+                  }}
+                  ref={imgRef}
+                  src={coverUrl}
+                />
+              ) : null}
+            </div>
           </button>
 
           <button

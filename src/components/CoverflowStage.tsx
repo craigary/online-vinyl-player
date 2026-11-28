@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -110,6 +111,9 @@ function getReducedMotionServerSnapshot(): boolean {
   return false
 }
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+let hasClientHydrated = false
+
 function subscribeClientMount(): () => void {
   return () => {}
 }
@@ -162,7 +166,11 @@ export function CoverflowStage() {
     () => false
   )
 
-  const [viewport, setViewport] = useState({ width: 1280, height: 800 })
+  const [viewport, setViewport] = useState(() =>
+    hasClientHydrated && typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 800 }
+  )
   const [renderState, setRenderState] = useState({
     offset: initialIndex,
     tiltX: 0,
@@ -219,16 +227,23 @@ export function CoverflowStage() {
     [maxIndex, reducedMotion]
   )
 
-  // Sync stage viewport dimensions via ResizeObserver + window resize
-  useEffect(() => {
+  // Sync stage viewport dimensions synchronously before paint so View Transition
+  // snapshots capture the exact h-dvh / w-dvw layout on iOS Safari without a 1-frame jump
+  useIsomorphicLayoutEffect(() => {
+    hasClientHydrated = true
+
     const updateSize = () => {
       const el = stageRef.current
-      if (el) {
-        setViewport({ width: el.clientWidth, height: el.clientHeight })
-      } else {
-        setViewport({ width: window.innerWidth, height: window.innerHeight })
-      }
+      const nextWidth = el?.clientWidth || window.innerWidth
+      const nextHeight = el?.clientHeight || window.innerHeight
+      setViewport((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      )
     }
+
+    updateSize()
 
     const observer =
       typeof ResizeObserver !== 'undefined' && stageRef.current
@@ -238,10 +253,8 @@ export function CoverflowStage() {
       observer.observe(stageRef.current)
     }
     window.addEventListener('resize', updateSize)
-    const rafId = window.requestAnimationFrame(updateSize)
 
     return () => {
-      window.cancelAnimationFrame(rafId)
       observer?.disconnect()
       window.removeEventListener('resize', updateSize)
     }
@@ -676,7 +689,11 @@ export function CoverflowStage() {
                   distance={distance}
                   isCentered={isCentered}
                   isHeroTransitioning={partingIndex === index || transitioningSlug === album.slug}
-                  isHovered={isHovered && !renderState.isDragging && partingIndex === null}
+                  isHovered={
+                    isHovered &&
+                    !renderState.isDragging &&
+                    (partingIndex === null || partingIndex === index)
+                  }
                   isParted={isParted}
                   isPriorityImage={Math.abs(distance) <= 2.5}
                   onSelect={() => {
@@ -685,20 +702,29 @@ export function CoverflowStage() {
                     }
                     const currentShelfOffset = physicsRef.current.offset
                     saveShelfBeforeAlbumOpen(currentShelfOffset, album.slug)
-                    setViewTransitionContext('to-album', orientation)
+
+                    const supportsViewTransition =
+                      typeof document !== 'undefined' &&
+                      typeof document.startViewTransition === 'function'
+
+                    if (supportsViewTransition) {
+                      setViewTransitionContext('to-album', orientation)
+                    }
 
                     const triggerNavigation = () => {
-                      flushSync(() => {
-                        setTransitioningSlug(album.slug)
-                      })
+                      if (supportsViewTransition) {
+                        flushSync(() => {
+                          setTransitioningSlug(album.slug)
+                        })
+                      }
                       void navigate({
                         to: '/album/$albumSlug',
                         params: { albumSlug: album.slug },
-                        viewTransition: true,
+                        viewTransition: supportsViewTransition,
                       })
                     }
 
-                    if (reducedMotion) {
+                    if (reducedMotion || !supportsViewTransition) {
                       triggerNavigation()
                       return
                     }
