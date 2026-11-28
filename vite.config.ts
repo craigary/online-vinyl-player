@@ -1,36 +1,39 @@
-import { defineConfig, lazyPlugins } from "vite-plus";
-import nkzw from "@nkzw/oxlint-config/vite-plus";
-import { devtools } from "@tanstack/devtools-vite";
-
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-
-import viteReact from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
-import { cloudflare } from "@cloudflare/vite-plugin";
+import { cloudflare } from '@cloudflare/vite-plugin'
+import nkzw from '@nkzw/oxlint-config/vite-plus'
+import tailwindcss from '@tailwindcss/vite'
+import { devtools } from '@tanstack/devtools-vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import { defineConfig, lazyPlugins } from 'vite-plus'
 
 const config = defineConfig({
   staged: {
-    "*": "vp check --fix",
+    '*': 'vp check --fix',
   },
   fmt: {
-    ignorePatterns: ["src/routeTree.gen.ts"],
+    ignorePatterns: ['src/routeTree.gen.ts'],
+    semi: false,
+    singleQuote: true,
+    sortImports: true,
+    sortTailwindcss: { functions: ['cn'], stylesheet: './src/styles.css' },
+    trailingComma: 'es5',
   },
   lint: {
     extends: [nkzw],
     env: nkzw.env,
-    ignorePatterns: ["src/routeTree.gen.ts"],
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    ignorePatterns: ['src/routeTree.gen.ts'],
+    jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+    rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },
   },
   resolve: { tsconfigPaths: true },
   plugins: lazyPlugins(() => [
     devtools(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
   ]),
-});
+})
 
-export default config;
+export default config
