@@ -61,3 +61,38 @@ body {
     -webkit-backdrop-filter: none;
   }
 }
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin-layer {
+  animation: vinyl-spin 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl-spin-layer {
+    animation: none;
+  }
+}
+
+.turntable-physical-key {
+  background: linear-gradient(180deg, rgba(28, 30, 34, 0.92), rgba(14, 15, 18, 0.96));
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.turntable-physical-key:active {
+  transform: translateY(1px) scale(0.97);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.34),
+    inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}

@@ -94,9 +94,24 @@ export function finishAlbumTransition(id: number): void {
     return
   }
   const callback = activeTransition.onComplete
-  activeTransition = null
-  emitChange()
+  // Reveal destination cover first, then unmount overlay on the next frame so there
+  // is never a blank frame or flushSync/useSyncExternalStore ordering conflict.
+  activeTransition = {
+    ...activeTransition,
+    onComplete: null,
+  }
   callback?.()
+  if (typeof window !== 'undefined') {
+    window.requestAnimationFrame(() => {
+      if (activeTransition?.id === id) {
+        activeTransition = null
+        emitChange()
+      }
+    })
+  } else {
+    activeTransition = null
+    emitChange()
+  }
 }
 
 export function cancelAlbumTransition(): void {

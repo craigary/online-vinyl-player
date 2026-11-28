@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { PlayerDock } from '#/components/PlayerDock'
 import { VinylSleeve } from '#/components/VinylSleeve'
 import {
   cancelAlbumTransition,
@@ -859,6 +860,8 @@ export function CoverflowStage() {
           <span>{activeAlbum.title}</span>
         </div>
       ) : null}
+
+      <PlayerDock surface="shelf" />
     </main>
   )
 }
