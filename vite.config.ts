@@ -4,7 +4,30 @@ import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
-import { defineConfig, lazyPlugins } from 'vite-plus'
+import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus'
+
+function buildFontsPlugin(): Plugin {
+  let buildPromise: Promise<void> | null = null
+  const ensureFonts = () => {
+    buildPromise ??= import('./scripts/build-font.ts')
+      .then(({ buildFonts }) => buildFonts())
+      .catch((error: unknown) => {
+        buildPromise = null
+        throw error
+      })
+    return buildPromise
+  }
+
+  return {
+    name: 'build-fonts',
+    async buildStart() {
+      await ensureFonts()
+    },
+    async configureServer() {
+      await ensureFonts()
+    },
+  }
+}
 
 const config = defineConfig({
   staged: {
@@ -29,6 +52,7 @@ const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: lazyPlugins(() => [
     devtools(),
+    buildFontsPlugin(),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
     tanstackStart(),

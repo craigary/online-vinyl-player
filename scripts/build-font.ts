@@ -249,8 +249,8 @@ async function buildFullFont(options: {
   process.stdout.write(`${lines.join('\n')}\n`)
 }
 
-async function main() {
-  const force = process.argv.includes('--force')
+export async function buildFonts(options?: { force?: boolean }): Promise<void> {
+  const force = options?.force ?? false
   const catalogRaw = await readFile(CATALOG_PATH, 'utf8')
   const catalog = JSON.parse(catalogRaw) as CatalogData
 
@@ -321,4 +321,9 @@ async function main() {
   })
 }
 
-await main()
+const isDirectRun =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename
+
+if (isDirectRun) {
+  await buildFonts({ force: process.argv.includes('--force') })
+}
