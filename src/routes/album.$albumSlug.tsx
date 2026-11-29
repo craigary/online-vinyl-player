@@ -652,7 +652,7 @@ function AlbumDetailPage() {
             ) : null}
           </header>
 
-          <div className="scroll-fade-y min-h-0 flex-1 landscape:overflow-y-auto landscape:pr-2">
+          <div className="min-h-0 flex-1 landscape:scroll-fade-y landscape:overflow-y-auto landscape:pr-2">
             {discRevealGroups.map((group, groupIdx) => (
               <div className="track-disc-group" key={group.discNumber}>
                 {hasMultipleDiscs ? (

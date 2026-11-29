@@ -380,6 +380,9 @@ dialog.app-modal::backdrop {
 }
 
 @keyframes scroll-reveal-fade-start {
+  from {
+    --scroll-fade-start: 0px;
+  }
   to {
     --scroll-fade-start: var(--scroll-fade-size);
   }
@@ -389,27 +392,29 @@ dialog.app-modal::backdrop {
   from {
     --scroll-fade-end: var(--scroll-fade-size);
   }
+  to {
+    --scroll-fade-end: 0px;
+  }
 }
 
-.scroll-fade-y {
+@utility scroll-fade-y {
   --scroll-fade-size: 2.5rem;
   scroll-padding-block: var(--scroll-fade-size);
-}
 
-@supports (animation-timeline: scroll()) {
-  .scroll-fade-y {
+  @supports (animation-timeline: scroll()) {
     mask:
       linear-gradient(black, black) no-clip subtract,
       linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--scroll-fade-start) no-repeat
         no-clip,
       linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--scroll-fade-end) no-repeat
         no-clip;
-    animation:
-      scroll-reveal-fade-start linear both,
-      scroll-hide-fade-end linear both;
-    animation-timeline: scroll(self block);
+    animation-name: scroll-reveal-fade-start, scroll-hide-fade-end;
+    animation-duration: auto, auto;
+    animation-timing-function: linear, linear;
+    animation-fill-mode: both, both;
+    animation-timeline: scroll(self block), scroll(self block);
     animation-range:
-      0 var(--scroll-fade-size),
+      0px var(--scroll-fade-size),
       calc(100% - var(--scroll-fade-size)) 100%;
   }
 }
