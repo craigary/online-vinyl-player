@@ -175,7 +175,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       <div className="flex min-w-0 items-center gap-1.5">
         <span
           className={`font-album-title truncate leading-none tracking-tight ${
-            orientation === 'landscape' ? '-translate-y-[0.06em]' : '-translate-y-[0.12em]'
+            orientation === 'landscape' ? 'translate-y-[-0.06em]' : 'translate-y-[-0.12em]'
           }`}
         >
           {album.title}
@@ -201,7 +201,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       {/* Subtle vinyl disc silhouette inside fallback jacket */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-[18%] -bottom-[18%] h-[78%] w-[78%] rounded-full opacity-20"
+        className="pointer-events-none absolute right-[-18%] bottom-[-18%] h-[78%] w-[78%] rounded-full opacity-20"
         style={{
           background:
             'repeating-radial-gradient(circle, rgba(255,255,255,0.22) 0 1px, transparent 1px 6px)',

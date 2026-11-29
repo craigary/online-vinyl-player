@@ -708,7 +708,7 @@ function AlbumDetailPage() {
                           />
                         ) : null}
                         <button
-                          className={`flex w-full cursor-pointer items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${rowHoverClass}`}
+                          className={`flex w-full cursor-pointer items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${rowHoverClass}`}
                           onClick={() => handleSelectTrack(track)}
                           style={{
                             outlineColor: textColor,
@@ -723,7 +723,7 @@ function AlbumDetailPage() {
                             {isCurrentTrack ? (
                               <span
                                 aria-label={isTrackPlaying ? '正在播放' : '已暂停'}
-                                className="inline-flex h-3.5 items-end gap-[2px]"
+                                className="inline-flex h-3.5 items-end gap-0.5"
                               >
                                 <span
                                   className={`w-[2.5px] rounded-full bg-current ${

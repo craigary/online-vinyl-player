@@ -228,7 +228,7 @@ export function PlayerDock() {
                 <rect height="11" rx="1.2" width="3.5" x="9.5" y="2.5" />
               </svg>
             ) : (
-              <svg className="h-4 w-4 translate-x-[1px]" fill="currentColor" viewBox="0 0 16 16">
+              <svg className="h-4 w-4 translate-x-px" fill="currentColor" viewBox="0 0 16 16">
                 <path d="M4 2.75a.75.75 0 0 1 1.14-.64l8.5 5.25a.75.75 0 0 1 0 1.28l-8.5 5.25A.75.75 0 0 1 4 13.25V2.75Z" />
               </svg>
             )}

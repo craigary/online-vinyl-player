@@ -63,7 +63,7 @@ const LANDSCAPE_JACKET_PARALLAX = 0.7
 const LANDSCAPE_VINYL_PARALLAX = 1.2
 const PORTRAIT_STRIDE_MULTIPLIER = 1.4
 const PORTRAIT_STAGE_BOX_CLASS =
-  'relative aspect-square w-[min(120dvw,74dvh)] shrink-0 -translate-x-[18%] transition-[width,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(78dvw,58dvh)] sm:-translate-x-[5%]'
+  'relative aspect-square w-[min(120dvw,74dvh)] shrink-0 translate-x-[-18%] transition-[width,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(78dvw,58dvh)] sm:translate-x-[-5%]'
 const EMPTY_TRACKS: Array<Track> = []
 
 function getSlideStride(containerWidth?: number): number {
@@ -977,20 +977,20 @@ function NowPlayingPage() {
         >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-            <div className="relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
-              <div className="absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
+            <div className="relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+              <div className="absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearmBase className="h-full w-full" />
               </div>
             </div>
           </div>
         </div>
 
-        {/* Layer 1.5 (z-[12]): Bare matte white platter when empty (and while first disc slides in) */}
+        {/* Layer 1.5 (z-12): Bare matte white platter when empty (and while first disc slides in) */}
         {showEmptyPlatter ? (
-          <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center pr-16 pb-28">
+          <div className="pointer-events-none absolute inset-0 z-12 flex items-center justify-center pr-16 pb-28">
             <div className="relative flex items-center">
               <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-              <div className="relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+              <div className="relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]">
                 <div className="relative h-full w-full scale-[0.95]">
                   <VinylPlatter className="h-full w-full" />
                 </div>
@@ -999,8 +999,8 @@ function NowPlayingPage() {
           </div>
         ) : null}
 
-        {/* Layer 2 (z-[15]): Continuously draggable 3-slot parallax jacket (0.70x) + vinyl (1.20x) carousel */}
-        <div className="absolute inset-0 z-[15]">
+        {/* Layer 2 (z-15): Continuously draggable 3-slot parallax jacket (0.70x) + vinyl (1.20x) carousel */}
+        <div className="absolute inset-0 z-15">
           {activeAlbum
             ? carouselSlots.map(({ slot, track }) => {
                 const isCenterSlot = slot === 0
@@ -1022,7 +1022,7 @@ function NowPlayingPage() {
                   <div className="pointer-events-none absolute inset-0" key={`${slot}-${track.id}`}>
                     {/* Vinyl disc layer (moves faster: 1.20x, sits behind the opaque jacket opening) */}
                     <div
-                      className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center pr-16 pb-28 will-change-transform"
+                      className="pointer-events-none absolute inset-0 z-1 flex items-center justify-center pr-16 pb-28 will-change-transform"
                       style={{
                         transform: vinylTransform,
                         opacity: isRouteMatchEntering ? 0 : 1,
@@ -1031,7 +1031,7 @@ function NowPlayingPage() {
                     >
                       <div className="relative flex items-center">
                         <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-                        <div className="pointer-events-auto relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+                        <div className="pointer-events-auto relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]">
                           <div
                             className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                               isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
@@ -1054,7 +1054,7 @@ function NowPlayingPage() {
 
                     {/* Album jacket layer (always opaque, moves slower: 0.70x, solidly covers vinyl) */}
                     <div
-                      className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center pr-16 pb-28 will-change-transform"
+                      className="pointer-events-none absolute inset-0 z-2 flex items-center justify-center pr-16 pb-28 will-change-transform"
                       style={{
                         transform: jacketTransform,
                         transition: carouselTransition,
@@ -1062,7 +1062,7 @@ function NowPlayingPage() {
                     >
                       <div className="relative flex items-center">
                         <div
-                          className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] -rotate-[2.5deg] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
+                          className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] rotate-[-2.5deg] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
                           ref={isCenterSlot ? landscapeJacketRef : undefined}
                           style={{
                             backgroundColor: activeAlbum.theme.accent,
@@ -1078,7 +1078,7 @@ function NowPlayingPage() {
                             />
                           ) : null}
                         </div>
-                        <div className="-ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]" />
+                        <div className="ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]" />
                       </div>
                     </div>
                   </div>
@@ -1094,8 +1094,8 @@ function NowPlayingPage() {
         >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-            <div className="relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
-              <div className="pointer-events-none absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
+            <div className="relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+              <div className="pointer-events-none absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
                   isEmptyPlatter={isEmptyDeck}
@@ -1125,16 +1125,16 @@ function NowPlayingPage() {
             style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
           >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
-              <div className="absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
+              <div className="absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearmBase className="h-full w-full" />
               </div>
             </div>
           </div>
 
-          {/* Layer 1.5 (z-[12]): Bare matte white platter when empty (and while first disc slides in) */}
+          {/* Layer 1.5 (z-12): Bare matte white platter when empty (and while first disc slides in) */}
           {showEmptyPlatter ? (
             <div
-              className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none"
+              className="pointer-events-none absolute inset-0 z-12 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none"
               style={{ opacity: isRouteExiting ? 0 : 1 }}
             >
               <div className={PORTRAIT_STAGE_BOX_CLASS}>
@@ -1145,8 +1145,8 @@ function NowPlayingPage() {
             </div>
           ) : null}
 
-          {/* Layer 2 (z-[15]): Continuously draggable 3-slot vinyl carousel */}
-          <div className="absolute inset-0 z-[15]">
+          {/* Layer 2 (z-15): Continuously draggable 3-slot vinyl carousel */}
+          <div className="absolute inset-0 z-15">
             {activeAlbum
               ? carouselSlots.map(({ slot, track }) => {
                   const isCenterSlot = slot === 0
@@ -1202,7 +1202,7 @@ function NowPlayingPage() {
             style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
           >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
-              <div className="pointer-events-none absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
+              <div className="pointer-events-none absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
                   isEmptyPlatter={isEmptyDeck}
@@ -1240,7 +1240,7 @@ function NowPlayingPage() {
                 className="relative -my-0.5 flex w-full justify-start py-0.5 whitespace-nowrap landscape:justify-center"
                 style={{ color: mutedColor }}
               >
-                <span className="font-album-title -translate-y-[0.08em] text-2xl leading-none tracking-tight">
+                <span className="font-album-title translate-y-[-0.08em] text-2xl leading-none tracking-tight">
                   未放置唱片
                 </span>
               </h1>
@@ -1365,12 +1365,12 @@ function TrackMetaMarquee({
 
   const metaContent = (
     <>
-      <span className="font-album-title -translate-y-[0.08em] text-2xl leading-none tracking-tight">
+      <span className="font-album-title translate-y-[-0.08em] text-2xl leading-none tracking-tight">
         {trackTitle}
       </span>
       <span
         aria-hidden="true"
-        className="mx-2 -translate-y-[0.05em] text-base leading-none font-normal"
+        className="mx-2 translate-y-[-0.05em] text-base leading-none font-normal"
         style={{ color: mutedColor }}
       >
         •

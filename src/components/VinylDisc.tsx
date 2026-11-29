@@ -172,7 +172,7 @@ export const VinylDisc = memo(function VinylDisc({
         />
         {/* Soft directional highlight drifting across vinyl grooves & center label */}
         <div
-          className="absolute -inset-[20%] rounded-full will-change-transform"
+          className="absolute inset-[-20%] rounded-full will-change-transform"
           style={{
             transform: 'translate3d(var(--vinyl-light-x, 0%), var(--vinyl-light-y, 0%), 0)',
             background:
@@ -267,7 +267,7 @@ export const VinylPlatter = memo(function VinylPlatter({ className = '' }: { cla
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
       >
         <div
-          className="absolute -inset-[20%] rounded-full will-change-transform"
+          className="absolute inset-[-20%] rounded-full will-change-transform"
           style={{
             transform: 'translate3d(var(--vinyl-light-x, 0%), var(--vinyl-light-y, 0%), 0)',
             background:
