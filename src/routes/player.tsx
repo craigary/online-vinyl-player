@@ -471,9 +471,9 @@ function NowPlayingPage() {
 
       const stage = stageRef.current
       if (stage) {
-        const sheenRot = state.tiltX * 14 + state.tiltY * 8
-        const lightX = state.tiltX * 7
-        const lightY = state.tiltY * 7
+        const sheenRot = state.tiltX * 42 + state.tiltY * 22
+        const lightX = state.tiltX * 18
+        const lightY = state.tiltY * 18
         stage.style.setProperty('--vinyl-sheen-rot', `${sheenRot.toFixed(2)}deg`)
         stage.style.setProperty('--vinyl-light-x', `${lightX.toFixed(2)}%`)
         stage.style.setProperty('--vinyl-light-y', `${lightY.toFixed(2)}%`)
@@ -531,11 +531,12 @@ function NowPlayingPage() {
         state.gyroBaseGamma = event.gamma
         state.gyroAngle = angle
       } else {
-        state.gyroBaseBeta = state.gyroBaseBeta * 0.985 + event.beta * 0.015
-        state.gyroBaseGamma = state.gyroBaseGamma * 0.985 + event.gamma * 0.015
+        // Gentle EMA (~3s half-life at 60Hz) adapts to posture without eating deliberate tilts
+        state.gyroBaseBeta = state.gyroBaseBeta * 0.996 + event.beta * 0.004
+        state.gyroBaseGamma = state.gyroBaseGamma * 0.996 + event.gamma * 0.004
       }
-      const deltaGamma = clamp((event.gamma - state.gyroBaseGamma) / 28, -1, 1)
-      const deltaBeta = clamp((event.beta - state.gyroBaseBeta) / 28, -1, 1)
+      const deltaGamma = clamp((event.gamma - state.gyroBaseGamma) / 20, -1, 1)
+      const deltaBeta = clamp((event.beta - state.gyroBaseBeta) / 20, -1, 1)
       const { tiltX, tiltY } = mapGyroDeltaToScreenTilt(deltaBeta, deltaGamma, angle)
       state.targetTiltX = tiltX
       state.targetTiltY = tiltY

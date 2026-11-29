@@ -57,11 +57,11 @@ export const VinylDisc = memo(function VinylDisc({
             background: `conic-gradient(
               from 18deg,
               rgba(255, 255, 255, 0) 0deg,
-              rgba(255, 255, 255, 0.14) 24deg,
-              rgba(255, 255, 255, 0.03) 56deg,
+              rgba(255, 255, 255, 0.09) 24deg,
+              rgba(255, 255, 255, 0.02) 56deg,
               rgba(255, 255, 255, 0) 128deg,
-              rgba(255, 255, 255, 0.12) 198deg,
-              rgba(255, 255, 255, 0.02) 236deg,
+              rgba(255, 255, 255, 0.07) 198deg,
+              rgba(255, 255, 255, 0.015) 236deg,
               rgba(255, 255, 255, 0) 360deg
             )`,
             mixBlendMode: 'screen',
@@ -157,13 +157,15 @@ export const VinylDisc = memo(function VinylDisc({
             background: `conic-gradient(
               from 32deg,
               rgba(255, 255, 255, 0) 0deg,
-              rgba(255, 255, 255, 0.14) 26deg,
-              rgba(255, 255, 255, 0.04) 50deg,
-              rgba(255, 255, 255, 0) 82deg,
-              rgba(255, 255, 255, 0) 182deg,
-              rgba(255, 255, 255, 0.1) 208deg,
-              rgba(255, 255, 255, 0.03) 232deg,
-              rgba(255, 255, 255, 0) 268deg
+              rgba(255, 255, 255, 0.08) 12deg,
+              rgba(255, 255, 255, 0.24) 24deg,
+              rgba(255, 255, 255, 0.07) 38deg,
+              rgba(255, 255, 255, 0) 56deg,
+              rgba(255, 255, 255, 0) 184deg,
+              rgba(255, 255, 255, 0.06) 196deg,
+              rgba(255, 255, 255, 0.18) 208deg,
+              rgba(255, 255, 255, 0.05) 222deg,
+              rgba(255, 255, 255, 0) 242deg
             )`,
             mixBlendMode: 'screen',
           }}
@@ -174,7 +176,7 @@ export const VinylDisc = memo(function VinylDisc({
           style={{
             transform: 'translate3d(var(--vinyl-light-x, 0%), var(--vinyl-light-y, 0%), 0)',
             background:
-              'radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 34%, transparent 64%)',
+              'radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 32%, transparent 60%)',
             mixBlendMode: 'screen',
           }}
         />
