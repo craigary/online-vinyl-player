@@ -16,9 +16,11 @@ export interface Sleeve3DPose {
   shadowStrength: number
 }
 
+export type AlbumTransitionDirection = 'to-album' | 'to-home' | 'to-player-match' | 'to-player-exit'
+
 export interface AlbumTransitionState {
   id: number
-  direction: 'to-album' | 'to-home'
+  direction: AlbumTransitionDirection
   album: Album
   artistName: string
   orientation: ViewportOrientation
@@ -27,6 +29,8 @@ export interface AlbumTransitionState {
   distance: number
   coverUrl: string | null
   imageLoaded: boolean
+  durationMs?: number
+  fadeOut?: boolean
   startPose: Sleeve3DPose
   endPose: Sleeve3DPose | null
   onComplete: (() => void) | null
@@ -34,8 +38,29 @@ export interface AlbumTransitionState {
 
 let nextTransitionId = 1
 let activeTransition: AlbumTransitionState | null = null
+let albumOpenHandler: ((albumSlug: string) => boolean) | null = null
 let albumReturnHandler: (() => void) | null = null
+let albumToPlayerHandler: ((playingAlbumSlug: string) => void) | null = null
+let playerExitToHomeHandler: (() => void) | null = null
+let playerExitToAlbumHandler: (() => void) | null = null
+let exitingPlayerFlag = false
 const listeners = new Set<() => void>()
+
+export function registerAlbumOpenHandler(handler: (albumSlug: string) => boolean): () => void {
+  albumOpenHandler = handler
+  return () => {
+    if (albumOpenHandler === handler) {
+      albumOpenHandler = null
+    }
+  }
+}
+
+export function triggerAlbumOpen(albumSlug: string): boolean {
+  if (!albumOpenHandler) {
+    return false
+  }
+  return albumOpenHandler(albumSlug)
+}
 
 export function registerAlbumReturnHandler(handler: () => void): () => void {
   albumReturnHandler = handler
@@ -51,6 +76,71 @@ export function triggerAlbumReturn(): boolean {
     return false
   }
   albumReturnHandler()
+  return true
+}
+
+export function registerAlbumToPlayerHandler(
+  handler: (playingAlbumSlug: string) => void
+): () => void {
+  albumToPlayerHandler = handler
+  return () => {
+    if (albumToPlayerHandler === handler) {
+      albumToPlayerHandler = null
+    }
+  }
+}
+
+export function triggerAlbumToPlayer(playingAlbumSlug: string): boolean {
+  if (!albumToPlayerHandler) {
+    return false
+  }
+  albumToPlayerHandler(playingAlbumSlug)
+  return true
+}
+
+export function registerPlayerExitToHomeHandler(handler: () => void): () => void {
+  playerExitToHomeHandler = handler
+  return () => {
+    if (playerExitToHomeHandler === handler) {
+      playerExitToHomeHandler = null
+    }
+  }
+}
+
+export function triggerPlayerExitToHome(): boolean {
+  if (!playerExitToHomeHandler) {
+    return false
+  }
+  playerExitToHomeHandler()
+  return true
+}
+
+export function registerPlayerExitToAlbumHandler(handler: () => void): () => void {
+  playerExitToAlbumHandler = handler
+  return () => {
+    if (playerExitToAlbumHandler === handler) {
+      playerExitToAlbumHandler = null
+    }
+  }
+}
+
+export function triggerPlayerExitToAlbum(): boolean {
+  if (!playerExitToAlbumHandler) {
+    return false
+  }
+  playerExitToAlbumHandler()
+  return true
+}
+
+export function markExitingPlayer(): void {
+  exitingPlayerFlag = true
+}
+
+export function consumeExitingPlayer(): boolean {
+  if (!exitingPlayerFlag) {
+    return false
+  }
+  exitingPlayerFlag = false
   return true
 }
 
@@ -86,7 +176,7 @@ export function startAlbumTransition(
 }
 
 export function completeAlbumTransitionSetup(
-  direction: 'to-album' | 'to-home',
+  direction: AlbumTransitionDirection,
   albumSlug: string,
   resolveEndPose: (current: AlbumTransitionState) => Sleeve3DPose,
   onComplete: () => void
@@ -233,16 +323,17 @@ export function rectToDetailSleevePose(params: {
   rect: DOMRect
   viewport: { width: number; height: number }
   depth: number
+  size?: number
   rotateX?: number
   rotateY?: number
   rotateZ?: number
 }): Sleeve3DPose {
-  const { rect, viewport, depth, rotateX = 0, rotateY = 0, rotateZ = 0 } = params
+  const { rect, viewport, depth, size = rect.width, rotateX = 0, rotateY = 0, rotateZ = 0 } = params
   return {
     centerX: rect.left + rect.width / 2 - viewport.width / 2,
     centerY: rect.top + rect.height / 2 - viewport.height / 2,
     centerZ: -depth / 2,
-    size: rect.width,
+    size,
     depth,
     rotateX,
     rotateY,

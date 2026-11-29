@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -16,7 +15,9 @@ import {
   cancelAlbumTransition,
   completeAlbumTransitionSetup,
   computeShelfSleevePose,
+  consumeExitingPlayer,
   getActiveAlbumTransition,
+  registerAlbumOpenHandler,
   startAlbumTransition,
 } from '#/lib/albumTransition'
 import {
@@ -32,6 +33,12 @@ import {
   peekShelfReturnState,
   saveShelfBeforeAlbumOpen,
 } from '#/lib/catalog'
+import {
+  getScreenOrientationAngle,
+  mapGyroDeltaToScreenTilt,
+  useGyroPermission,
+  useReducedMotion,
+} from '#/lib/gyroPermission'
 
 interface PhysicsState {
   offset: number
@@ -46,6 +53,7 @@ interface PhysicsState {
   targetPartProgress: number
   gyroBaseBeta: number | null
   gyroBaseGamma: number | null
+  gyroAngle: number | null
 }
 
 interface PointerHistorySample {
@@ -71,48 +79,8 @@ function projectOffset(current: number, velocityPerSec: number): number {
   return current + projection * 0.18
 }
 
-function isTouchDevice(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
-  return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
-}
-
-function getRequestPermissionFn(): (() => Promise<'granted' | 'denied'>) | null {
-  if (typeof window === 'undefined' || !isTouchDevice() || !('DeviceOrientationEvent' in window)) {
-    return null
-  }
-  const ctor = window.DeviceOrientationEvent
-  if ('requestPermission' in ctor && typeof ctor.requestPermission === 'function') {
-    return ctor.requestPermission as () => Promise<'granted' | 'denied'>
-  }
-  return null
-}
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
-function subscribeReducedMotion(onStoreChange: () => void): () => void {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY)
-  query.addEventListener('change', onStoreChange)
-  return () => query.removeEventListener('change', onStoreChange)
-}
-
-function getReducedMotionSnapshot(): boolean {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches
-}
-
-function getReducedMotionServerSnapshot(): boolean {
-  return false
-}
-
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 let hasClientHydrated = false
-type GyroPermissionState = 'auto' | 'granted' | 'dismissed'
-let persistedGyroPermissionState: GyroPermissionState = 'auto'
-
-function subscribeClientMount(): () => void {
-  return () => {}
-}
 
 export function CoverflowStage() {
   const navigate = useNavigate()
@@ -139,6 +107,8 @@ export function CoverflowStage() {
     getActiveAlbumTransition()?.direction === 'to-home' &&
     getActiveAlbumTransition()?.album.slug === returnBootstrap.returningSlug
   )
+  const [hasFromPlayerFade] = useState(() => !hasIncomingHomeTransition && consumeExitingPlayer())
+  const [isStageEntered, setIsStageEntered] = useState(() => !hasFromPlayerFade)
   const initialReturningIndex = hasIncomingHomeTransition
     ? albums.findIndex((item) => item.slug === returnBootstrap.returningSlug)
     : -1
@@ -157,18 +127,10 @@ export function CoverflowStage() {
     targetPartProgress: initialPartProgress,
     gyroBaseBeta: null,
     gyroBaseGamma: null,
+    gyroAngle: null,
   })
 
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot
-  )
-  const isMounted = useSyncExternalStore(
-    subscribeClientMount,
-    () => true,
-    () => false
-  )
+  const reducedMotion = useReducedMotion()
 
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(() =>
     hasClientHydrated && typeof window !== 'undefined'
@@ -201,9 +163,6 @@ export function CoverflowStage() {
   )
   const returningAlbum = initialReturningIndex >= 0 ? (albums[initialReturningIndex] ?? null) : null
   const navigateTimerRef = useRef<number | null>(null)
-  const [gyroPermissionState, setGyroPermissionState] = useState<GyroPermissionState>(
-    () => persistedGyroPermissionState
-  )
 
   const stageTiltRef = useRef<HTMLDivElement>(null)
   const slotRefs = useRef<Array<HTMLDivElement | null>>([])
@@ -219,13 +178,7 @@ export function CoverflowStage() {
     []
   )
 
-  const touchDevice = isMounted && isTouchDevice()
-  const hasPermissionGate = touchDevice && getRequestPermissionFn() !== null
-  const needsGyroPermission = hasPermissionGate && gyroPermissionState === 'auto'
-  const gyroEnabled =
-    touchDevice &&
-    (!hasPermissionGate || gyroPermissionState === 'granted') &&
-    'DeviceOrientationEvent' in window
+  const { gyroEnabled } = useGyroPermission(reducedMotion)
 
   const { orientation, sleeveSize, sleeveDepth, slotSpacing, perspective } = computeStageMetrics(
     resolvedViewport.width,
@@ -598,22 +551,6 @@ export function CoverflowStage() {
     return () => window.removeEventListener('pointermove', handlePointerMove)
   }, [reducedMotion, scheduleTick])
 
-  // Passively detect if iOS Safari already granted DeviceOrientation permission in this session
-  useEffect(() => {
-    if (!needsGyroPermission || reducedMotion) {
-      return
-    }
-    const handleProbe = (event: DeviceOrientationEvent) => {
-      if (event.beta === null || event.gamma === null) {
-        return
-      }
-      persistedGyroPermissionState = 'granted'
-      setGyroPermissionState('granted')
-    }
-    window.addEventListener('deviceorientation', handleProbe, { passive: true })
-    return () => window.removeEventListener('deviceorientation', handleProbe)
-  }, [needsGyroPermission, reducedMotion])
-
   // Mobile gyroscope parallax with slow EMA baseline calibration
   useEffect(() => {
     if (!gyroEnabled || reducedMotion) {
@@ -624,9 +561,15 @@ export function CoverflowStage() {
         return
       }
       const state = physicsRef.current
-      if (state.gyroBaseBeta === null || state.gyroBaseGamma === null) {
+      const angle = getScreenOrientationAngle()
+      if (
+        state.gyroBaseBeta === null ||
+        state.gyroBaseGamma === null ||
+        state.gyroAngle !== angle
+      ) {
         state.gyroBaseBeta = event.beta
         state.gyroBaseGamma = event.gamma
+        state.gyroAngle = angle
       } else {
         // Slow EMA adapts naturally to sitting / lying posture
         state.gyroBaseBeta = state.gyroBaseBeta * 0.985 + event.beta * 0.015
@@ -634,8 +577,9 @@ export function CoverflowStage() {
       }
       const deltaGamma = clamp((event.gamma - state.gyroBaseGamma) / 28, -1, 1)
       const deltaBeta = clamp((event.beta - state.gyroBaseBeta) / 28, -1, 1)
-      state.targetTiltX = deltaGamma
-      state.targetTiltY = deltaBeta
+      const { tiltX, tiltY } = mapGyroDeltaToScreenTilt(deltaBeta, deltaGamma, angle)
+      state.targetTiltX = tiltX
+      state.targetTiltY = tiltY
       scheduleTick()
     }
     window.addEventListener('deviceorientation', handleOrientation, {
@@ -792,14 +736,22 @@ export function CoverflowStage() {
     snapToIndex(projected, clamp(velocityItemsPerSec, -18, 18))
   }
 
-  const handleSelectIndex = useCallback(
-    (index: number) => {
+  const openAlbumAtIndex = useCallback(
+    (index: number, options?: { ignoreDragGuard?: boolean }) => {
       const album = albums[index]
-      if (!album || lastDragDistanceRef.current >= 6 || partingIndexRef.current !== null) {
-        return
+      if (!album || (!options?.ignoreDragGuard && lastDragDistanceRef.current >= 6)) {
+        return false
+      }
+      if (partingIndexRef.current !== null) {
+        return Boolean(
+          options?.ignoreDragGuard &&
+          partingIndexRef.current === index &&
+          navigateTimerRef.current !== null
+        )
       }
       const currentShelfOffset = physicsRef.current.offset
-      saveShelfBeforeAlbumOpen(currentShelfOffset, album.slug)
+      const isOffscreen = Math.abs(index - currentShelfOffset) > 4.5
+      saveShelfBeforeAlbumOpen(isOffscreen ? index : currentShelfOffset, album.slug)
 
       if (reducedMotion) {
         cancelAlbumTransition()
@@ -807,16 +759,17 @@ export function CoverflowStage() {
           to: '/album/$albumSlug',
           params: { albumSlug: album.slug },
         })
-        return
+        return true
       }
 
-      const wasHovered = hoveredIndexRef.current === index
+      const wasHovered = !options?.ignoreDragGuard && hoveredIndexRef.current === index
       partingIndexRef.current = index
       setPartingIndex(index)
       physicsRef.current.targetPartProgress = 1
       scheduleTick()
 
       navigateTimerRef.current = window.setTimeout(() => {
+        navigateTimerRef.current = null
         const {
           orientation: curOrientation,
           sleeveSize: curSleeveSize,
@@ -826,7 +779,7 @@ export function CoverflowStage() {
           resolvedViewport: curViewport,
         } = layoutRef.current
         const state = physicsRef.current
-        const liveDistance = index - state.offset
+        const liveDistance = clamp(index - state.offset, -4.5, 4.5)
         const curStageTiltY = curOrientation === 'landscape' ? state.tiltX * 2.2 : 0
         const curStageTiltX = curOrientation === 'portrait' ? -state.tiltY * 2.5 : 0
         const startPose = computeShelfSleevePose({
@@ -874,40 +827,63 @@ export function CoverflowStage() {
           params: { albumSlug: album.slug },
         })
       }, 150)
+
+      return true
     },
     [navigate, reducedMotion, scheduleTick]
   )
 
-  const requestGyroAccess = async () => {
-    const requestPermission = getRequestPermissionFn()
-    if (!requestPermission) {
-      persistedGyroPermissionState = 'granted'
-      setGyroPermissionState('granted')
+  const handleSelectIndex = useCallback(
+    (index: number) => {
+      openAlbumAtIndex(index)
+    },
+    [openAlbumAtIndex]
+  )
+
+  const openAlbumAtIndexRef = useRef(openAlbumAtIndex)
+  useIsomorphicLayoutEffect(() => {
+    openAlbumAtIndexRef.current = openAlbumAtIndex
+  })
+
+  useEffect(() => {
+    return registerAlbumOpenHandler((albumSlug) => {
+      const index = albums.findIndex((item) => item.slug === albumSlug)
+      if (index < 0) {
+        return false
+      }
+      return openAlbumAtIndexRef.current(index, { ignoreDragGuard: true })
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!hasFromPlayerFade) {
       return
     }
-    try {
-      const result = await requestPermission()
-      const nextState: GyroPermissionState = result === 'granted' ? 'granted' : 'dismissed'
-      persistedGyroPermissionState = nextState
-      setGyroPermissionState(nextState)
-    } catch {
-      persistedGyroPermissionState = 'dismissed'
-      setGyroPermissionState('dismissed')
+    let innerRaf = 0
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        setIsStageEntered(true)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(outerRaf)
+      window.cancelAnimationFrame(innerRaf)
     }
-  }
+  }, [hasFromPlayerFade])
 
   const activeAlbum = albums[activeIndex]
 
   return (
     <main
       aria-label={`${catalog.artist.name} 专辑黑胶封面墙`}
-      className="relative h-lvh w-full overflow-x-clip overscroll-none select-none landscape:overflow-hidden"
+      className="relative h-lvh w-full overflow-x-clip overscroll-none transition-opacity duration-550 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none landscape:overflow-hidden"
       onPointerCancel={handlePointerUpOrCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUpOrCancel}
       ref={stageRef}
       style={{
+        opacity: isStageEntered ? 1 : 0,
         touchAction: 'none',
         background:
           'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
@@ -1046,29 +1022,18 @@ export function CoverflowStage() {
         </div>
       </div>
 
-      {/* Subtle iOS 13+ Motion Permission Chip (only shown when browser gates gyro) */}
-      {needsGyroPermission ? (
-        <button
-          className="liquid-glass-chip fixed top-4 right-4 z-40 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium text-neutral-800"
-          onClick={() => void requestGyroAccess()}
-          type="button"
-        >
-          开启体感视差
-        </button>
-      ) : null}
-
       {/* Minimal unobtrusive album index indicator for orientation */}
       {activeAlbum && isViewportReady ? (
         <div
           aria-live="polite"
-          className={`pointer-events-none fixed z-20 text-xs font-medium tracking-wide text-neutral-600/80 ${
+          className={`liquid-glass-chip pointer-events-none fixed z-20 max-w-[calc(100vw-32px)] truncate rounded-full px-3.5 py-1 text-xs font-medium tracking-wide text-neutral-900 ${
             orientation === 'landscape'
               ? 'bottom-4 left-1/2 -translate-x-1/2'
-              : 'top-4 left-1/2 -translate-x-1/2'
+              : 'top-[max(16px,env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2'
           }`}
         >
-          <span>{activeAlbum.releaseDate}</span>
-          <span className="mx-1.5 opacity-40">·</span>
+          <span className="text-neutral-600 tabular-nums">{activeAlbum.releaseDate}</span>
+          <span className="mx-1.5 text-neutral-400">·</span>
           <span>{activeAlbum.title}</span>
         </div>
       ) : null}

@@ -1,7 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -9,23 +10,53 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
-import { VinylDisc } from '#/components/VinylDisc'
+import { VinylDisc, VinylPlatter } from '#/components/VinylDisc'
 import { VinylTonearm, VinylTonearmBase } from '#/components/VinylTonearm'
+import {
+  cancelAlbumTransition,
+  completeAlbumTransitionSetup,
+  getActiveAlbumTransition,
+  markExitingPlayer,
+  rectToDetailSleevePose,
+  registerPlayerExitToAlbumHandler,
+  registerPlayerExitToHomeHandler,
+  startAlbumTransition,
+} from '#/lib/albumTransition'
 import { playTrack, seekTo, togglePlayPause, useAudioPlayer } from '#/lib/audioPlayer'
 import {
   albumMap,
   albums,
   catalog,
+  clamp,
+  computeStageMetrics,
+  ensureShelfStateForDirectAlbumVisit,
   getMediaUrl,
   getOptimizedCoverUrl,
+  getSavedShelfOffset,
+  isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
+  markCoverUrlLoaded,
+  markOptimizedCoverUnavailable,
+  markReturningToShelf,
   type Album,
   type Track,
 } from '#/lib/catalog'
+import {
+  getScreenOrientationAngle,
+  mapGyroDeltaToScreenTilt,
+  useGyroPermission,
+  useReducedMotion,
+} from '#/lib/gyroPermission'
+import { findActiveLyricIndex, useTrackLyrics } from '#/lib/lyrics'
 
 const SWIPE_ACTIVATE_PX = 12
 const SWIPE_FLICK_VELOCITY = 0.35
 const SLIDE_SETTLE_MS = 420
+const MOUNT_SETTLE_MS = 560
+const PLAYER_MATCH_VINYL_MS = 610
+const PLAYER_SLIDE_IN_MS = 860
+const EMPTY_DECK_BG = '#26282d'
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 const LANDSCAPE_STRIDE_MULTIPLIER = 1.5
 const LANDSCAPE_JACKET_PARALLAX = 0.7
 const LANDSCAPE_VINYL_PARALLAX = 1.2
@@ -44,16 +75,40 @@ function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length
 }
 
+const SITE_TITLE = `${catalog.artist.name} FM`
+
 export const Route = createFileRoute('/player')({
   head: () => ({
-    meta: [{ title: `正在播放 · ${catalog.artist.name}` }],
+    meta: [{ title: `未播放 · ${SITE_TITLE}` }],
   }),
   component: NowPlayingPage,
 })
 
 function NowPlayingPage() {
+  const navigate = useNavigate()
   const player = useAudioPlayer()
-  const [entered, setEntered] = useState(false)
+  const [incomingTransition] = useState(() => {
+    const tr = getActiveAlbumTransition()
+    if (!tr || (tr.direction !== 'to-player-match' && tr.direction !== 'to-player-exit')) {
+      return null
+    }
+    return tr
+  })
+  const hasMatchedJacketTransition = Boolean(
+    incomingTransition &&
+    incomingTransition.direction === 'to-player-match' &&
+    incomingTransition.orientation === 'landscape' &&
+    incomingTransition.album.slug === player.albumSlug
+  )
+  const hasSlideInTransition = Boolean(incomingTransition && !hasMatchedJacketTransition)
+  const [isJacketRevealed, setIsJacketRevealed] = useState(() => !hasMatchedJacketTransition)
+  const [routeEntryPhase, setRouteEntryPhase] = useState<'idle' | 'entering' | 'settling'>(() =>
+    hasMatchedJacketTransition || hasSlideInTransition ? 'entering' : 'idle'
+  )
+  const [entered, setEntered] = useState(() => hasMatchedJacketTransition || hasSlideInTransition)
+  const [chromeEntered, setChromeEntered] = useState(
+    () => !hasMatchedJacketTransition && !hasSlideInTransition
+  )
   const [dragParkedOverride, setDragParkedOverride] = useState<boolean | null>(null)
   const [slideOffsetX, setSlideOffsetX] = useState(0)
   const [previewStep, setPreviewStep] = useState(0)
@@ -61,6 +116,31 @@ function NowPlayingPage() {
   const [isSettling, setIsSettling] = useState(false)
 
   const settleTimerRef = useRef<number | null>(null)
+  const stageRef = useRef<HTMLElement>(null)
+  const landscapeJacketRef = useRef<HTMLDivElement>(null)
+  const reducedMotion = useReducedMotion()
+  const { gyroEnabled } = useGyroPermission(reducedMotion)
+  const tiltRef = useRef<{
+    tiltX: number
+    tiltY: number
+    targetTiltX: number
+    targetTiltY: number
+    gyroBaseBeta: number | null
+    gyroBaseGamma: number | null
+    gyroAngle: number | null
+    rafId: number
+    lastTime: number
+  }>({
+    tiltX: 0,
+    tiltY: 0,
+    targetTiltX: 0,
+    targetTiltY: 0,
+    gyroBaseBeta: null,
+    gyroBaseGamma: null,
+    gyroAngle: null,
+    rafId: 0,
+    lastTime: 0,
+  })
   const swipeRef = useRef<{
     pointerId: number | null
     startX: number
@@ -87,20 +167,121 @@ function NowPlayingPage() {
     suppressClick: false,
   })
 
-  const activeAlbum: Album | null =
-    (player.albumSlug ? albumMap.get(player.albumSlug) : null) ?? albums[0] ?? null
+  const activeAlbum: Album | null = player.albumSlug
+    ? (albumMap.get(player.albumSlug) ?? null)
+    : null
   const tracks = activeAlbum?.tracks ?? EMPTY_TRACKS
   const rawTrackIdx = activeAlbum ? tracks.findIndex((t) => t.id === player.trackId) : -1
   const activeTrackIdx = rawTrackIdx >= 0 ? rawTrackIdx : 0
-  const activeTrack: Track | null = tracks[activeTrackIdx] ?? null
+  const activeTrack: Track | null = activeAlbum ? (tracks[activeTrackIdx] ?? null) : null
+  const currentPlayingTrack: Track | null =
+    player.albumSlug && player.trackId && rawTrackIdx >= 0 ? (tracks[rawTrackIdx] ?? null) : null
+  const isEmptyDeck = !activeAlbum || !activeTrack
+
+  const [prevEmptyDeck, setPrevEmptyDeck] = useState(isEmptyDeck)
+  const [mountPhase, setMountPhase] = useState<'idle' | 'entering' | 'settling'>('idle')
+  if (prevEmptyDeck !== isEmptyDeck) {
+    setPrevEmptyDeck(isEmptyDeck)
+    // Only animate mounting when the user actively starts playback from a visible empty deck,
+    // not during initial SSR hydration -> localStorage playback restore.
+    if (prevEmptyDeck && !isEmptyDeck && entered && player.isPlaying && !reducedMotion) {
+      setMountPhase('entering')
+    } else {
+      setMountPhase('idle')
+    }
+  }
+
+  // Silently preload the first album's cover while on the empty deck so mounting slides in seamlessly
+  useEffect(() => {
+    if (!entered || !isEmptyDeck) {
+      return
+    }
+    const firstAlbum = albums[0]
+    if (!firstAlbum) {
+      return
+    }
+    const optimizedUrl = isOptimizedCoverUnavailable()
+      ? null
+      : getOptimizedCoverUrl(firstAlbum.cover.key)
+    const rawUrl = getMediaUrl(firstAlbum.cover.key)
+    const primaryUrl = optimizedUrl ?? rawUrl
+    if (!primaryUrl || isCoverUrlLoaded(primaryUrl)) {
+      return
+    }
+    let cancelled = false
+    const img = new Image()
+    img.onload = () => {
+      if (!cancelled) {
+        markCoverUrlLoaded(primaryUrl)
+      }
+    }
+    img.onerror = () => {
+      if (cancelled || !optimizedUrl || !rawUrl || optimizedUrl === rawUrl) {
+        return
+      }
+      markOptimizedCoverUnavailable()
+      if (isCoverUrlLoaded(rawUrl)) {
+        return
+      }
+      const fallbackImg = new Image()
+      fallbackImg.onload = () => {
+        if (!cancelled) {
+          markCoverUrlLoaded(rawUrl)
+        }
+      }
+      fallbackImg.src = rawUrl
+    }
+    img.src = primaryUrl
+    return () => {
+      cancelled = true
+    }
+  }, [entered, isEmptyDeck])
+
+  useEffect(() => {
+    if (mountPhase === 'entering') {
+      let innerRaf = 0
+      const outerRaf = window.requestAnimationFrame(() => {
+        innerRaf = window.requestAnimationFrame(() => {
+          setMountPhase('settling')
+        })
+      })
+      return () => {
+        window.cancelAnimationFrame(outerRaf)
+        window.cancelAnimationFrame(innerRaf)
+      }
+    }
+    if (mountPhase === 'settling') {
+      const timerId = window.setTimeout(() => {
+        setMountPhase('idle')
+      }, MOUNT_SETTLE_MS)
+      return () => {
+        window.clearTimeout(timerId)
+      }
+    }
+    return undefined
+  }, [mountPhase])
+
+  const isMountingDisc = mountPhase !== 'idle'
+  const isRouteEntering = routeEntryPhase !== 'idle'
+  const showEmptyPlatter = isEmptyDeck || isMountingDisc
+
+  useEffect(() => {
+    document.title = currentPlayingTrack
+      ? `${currentPlayingTrack.title} · ${SITE_TITLE}`
+      : `未播放 · ${SITE_TITLE}`
+  }, [currentPlayingTrack])
 
   const isPlayingCurrent = Boolean(
     activeAlbum && player.albumSlug === activeAlbum.slug && player.isPlaying
   )
   const isDeckSliding = isSwiping || isSettling
-  const isTonearmEngaged = isPlayingCurrent && !isDeckSliding
+  const isTonearmEngaged =
+    !isEmptyDeck && !isMountingDisc && !isRouteEntering && isPlayingCurrent && !isDeckSliding
   const isDiscEngaged =
-    dragParkedOverride !== null ? !dragParkedOverride : isPlayingCurrent && !isDeckSliding
+    !isEmptyDeck &&
+    !isMountingDisc &&
+    !isRouteEntering &&
+    (dragParkedOverride !== null ? !dragParkedOverride : isPlayingCurrent && !isDeckSliding)
   const duration =
     player.albumSlug === activeAlbum?.slug && player.duration > 0
       ? player.duration
@@ -112,6 +293,125 @@ function NowPlayingPage() {
     ? ((isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(activeAlbum.cover.key)) ??
       getMediaUrl(activeAlbum.cover.key))
     : null
+
+  const exitToHome = useCallback(() => {
+    cancelAlbumTransition()
+    const jacketEl = landscapeJacketRef.current
+    if (!reducedMotion && activeAlbum && jacketEl && typeof window !== 'undefined') {
+      const rect = jacketEl.getBoundingClientRect()
+      const unrotatedSize = jacketEl.offsetWidth || rect.width
+      const viewport = { width: window.innerWidth, height: window.innerHeight }
+      const metrics = computeStageMetrics(viewport.width, viewport.height)
+
+      if (metrics.orientation === 'landscape' && rect.width > 0 && unrotatedSize > 0) {
+        ensureShelfStateForDirectAlbumVisit(activeAlbum.slug)
+        markReturningToShelf(activeAlbum.slug)
+        const index = albums.findIndex((item) => item.slug === activeAlbum.slug)
+        const savedOffset = getSavedShelfOffset()
+        const distance = index >= 0 ? index - savedOffset : 0
+
+        startAlbumTransition({
+          direction: 'to-home',
+          album: activeAlbum,
+          artistName: catalog.artist.name,
+          orientation: metrics.orientation,
+          viewport,
+          perspective: metrics.perspective,
+          distance,
+          coverUrl,
+          imageLoaded: isCoverUrlLoaded(coverUrl),
+          durationMs: 560,
+          startPose: rectToDetailSleevePose({
+            rect,
+            viewport,
+            depth: metrics.sleeveDepth,
+            size: unrotatedSize,
+            rotateX: 0,
+            rotateY: 0,
+            rotateZ: -2.5,
+          }),
+        })
+        void navigate({ to: '/' })
+        return
+      }
+    }
+
+    if (!reducedMotion) {
+      markExitingPlayer()
+    }
+    void navigate({ to: '/' })
+  }, [activeAlbum, coverUrl, navigate, reducedMotion])
+
+  const exitToAlbum = useCallback(() => {
+    if (!activeAlbum) {
+      return
+    }
+    cancelAlbumTransition()
+    const jacketEl = landscapeJacketRef.current
+    if (!reducedMotion && jacketEl && typeof window !== 'undefined') {
+      const rect = jacketEl.getBoundingClientRect()
+      const unrotatedSize = jacketEl.offsetWidth || rect.width
+      const viewport = { width: window.innerWidth, height: window.innerHeight }
+      const metrics = computeStageMetrics(viewport.width, viewport.height)
+
+      if (metrics.orientation === 'landscape' && rect.width > 0 && unrotatedSize > 0) {
+        startAlbumTransition({
+          direction: 'to-album',
+          album: activeAlbum,
+          artistName: catalog.artist.name,
+          orientation: metrics.orientation,
+          viewport,
+          perspective: metrics.perspective,
+          distance: 0,
+          coverUrl,
+          imageLoaded: isCoverUrlLoaded(coverUrl),
+          durationMs: 560,
+          startPose: rectToDetailSleevePose({
+            rect,
+            viewport,
+            depth: metrics.sleeveDepth,
+            size: unrotatedSize,
+            rotateX: 0,
+            rotateY: 0,
+            rotateZ: -2.5,
+          }),
+        })
+        void navigate({
+          to: '/album/$albumSlug',
+          params: { albumSlug: activeAlbum.slug },
+        })
+        return
+      }
+    }
+
+    if (!reducedMotion) {
+      markExitingPlayer()
+    }
+    void navigate({
+      to: '/album/$albumSlug',
+      params: { albumSlug: activeAlbum.slug },
+    })
+  }, [activeAlbum, coverUrl, navigate, reducedMotion])
+
+  const exitToHomeRef = useRef(exitToHome)
+  const exitToAlbumRef = useRef(exitToAlbum)
+  useIsomorphicLayoutEffect(() => {
+    exitToHomeRef.current = exitToHome
+    exitToAlbumRef.current = exitToAlbum
+  })
+
+  useEffect(() => {
+    const unregisterHome = registerPlayerExitToHomeHandler(() => {
+      exitToHomeRef.current()
+    })
+    const unregisterAlbum = registerPlayerExitToAlbumHandler(() => {
+      exitToAlbumRef.current()
+    })
+    return () => {
+      unregisterHome()
+      unregisterAlbum()
+    }
+  }, [])
 
   const clearSettleTimer = useCallback(() => {
     if (settleTimerRef.current !== null) {
@@ -152,14 +452,190 @@ function NowPlayingPage() {
     [activeAlbum, activeTrackIdx, clearSettleTimer, tracks]
   )
 
+  const scheduleTiltTick = useCallback(() => {
+    const state = tiltRef.current
+    if (state.rafId !== 0 || typeof window === 'undefined') {
+      return
+    }
+    state.lastTime = performance.now()
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000)
+      state.lastTime = now
+
+      const diffX = state.targetTiltX - state.tiltX
+      const diffY = state.targetTiltY - state.tiltY
+      const lerp = 1 - Math.exp(-6 * dt)
+      state.tiltX += diffX * lerp
+      state.tiltY += diffY * lerp
+
+      const stage = stageRef.current
+      if (stage) {
+        const sheenRot = state.tiltX * 14 + state.tiltY * 8
+        const lightX = state.tiltX * 7
+        const lightY = state.tiltY * 7
+        stage.style.setProperty('--vinyl-sheen-rot', `${sheenRot.toFixed(2)}deg`)
+        stage.style.setProperty('--vinyl-light-x', `${lightX.toFixed(2)}%`)
+        stage.style.setProperty('--vinyl-light-y', `${lightY.toFixed(2)}%`)
+      }
+
+      if (
+        Math.abs(state.targetTiltX - state.tiltX) > 0.001 ||
+        Math.abs(state.targetTiltY - state.tiltY) > 0.001
+      ) {
+        state.rafId = window.requestAnimationFrame(tick)
+      } else {
+        state.rafId = 0
+      }
+    }
+
+    state.rafId = window.requestAnimationFrame(tick)
+  }, [])
+
+  // Desktop subtle pointer sheen parallax on the vinyl grooves
   useEffect(() => {
+    if (reducedMotion) {
+      return
+    }
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') {
+        return
+      }
+      const nx = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1
+      const ny = (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1
+      tiltRef.current.targetTiltX = clamp(nx, -1, 1)
+      tiltRef.current.targetTiltY = clamp(ny, -1, 1)
+      scheduleTiltTick()
+    }
+    window.addEventListener('pointermove', handlePointerMove, { passive: true })
+    return () => window.removeEventListener('pointermove', handlePointerMove)
+  }, [reducedMotion, scheduleTiltTick])
+
+  // Mobile gyroscope sheen parallax with slow EMA baseline calibration
+  useEffect(() => {
+    if (!gyroEnabled || reducedMotion) {
+      return
+    }
+    const handleOrientation = (event: DeviceOrientationEvent) => {
+      if (event.beta === null || event.gamma === null) {
+        return
+      }
+      const state = tiltRef.current
+      const angle = getScreenOrientationAngle()
+      if (
+        state.gyroBaseBeta === null ||
+        state.gyroBaseGamma === null ||
+        state.gyroAngle !== angle
+      ) {
+        state.gyroBaseBeta = event.beta
+        state.gyroBaseGamma = event.gamma
+        state.gyroAngle = angle
+      } else {
+        state.gyroBaseBeta = state.gyroBaseBeta * 0.985 + event.beta * 0.015
+        state.gyroBaseGamma = state.gyroBaseGamma * 0.985 + event.gamma * 0.015
+      }
+      const deltaGamma = clamp((event.gamma - state.gyroBaseGamma) / 28, -1, 1)
+      const deltaBeta = clamp((event.beta - state.gyroBaseBeta) / 28, -1, 1)
+      const { tiltX, tiltY } = mapGyroDeltaToScreenTilt(deltaBeta, deltaGamma, angle)
+      state.targetTiltX = tiltX
+      state.targetTiltY = tiltY
+      scheduleTiltTick()
+    }
+    window.addEventListener('deviceorientation', handleOrientation, { passive: true })
+    return () => window.removeEventListener('deviceorientation', handleOrientation)
+  }, [gyroEnabled, reducedMotion, scheduleTiltTick])
+
+  useEffect(() => {
+    const tiltState = tiltRef.current
     return () => {
       clearSettleTimer()
+      if (tiltState.rafId !== 0) {
+        window.cancelAnimationFrame(tiltState.rafId)
+        tiltState.rafId = 0
+      }
     }
   }, [clearSettleTimer])
 
-  // Fade-in transition when entering /player from any route
+  // Coordinate shared-cover morph or slide-out/slide-in when arriving from an album detail page
+  useIsomorphicLayoutEffect(() => {
+    if (!incomingTransition) {
+      return
+    }
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    let attached = false
+
+    if (hasMatchedJacketTransition) {
+      const jacketEl = landscapeJacketRef.current
+      if (jacketEl) {
+        const rect = jacketEl.getBoundingClientRect()
+        const unrotatedSize = jacketEl.offsetWidth || rect.width
+        if (rect.width > 0 && unrotatedSize > 0) {
+          attached = completeAlbumTransitionSetup(
+            'to-player-match',
+            incomingTransition.album.slug,
+            (tr) =>
+              rectToDetailSleevePose({
+                rect,
+                viewport,
+                depth: tr.startPose.depth,
+                size: unrotatedSize,
+                rotateX: 0,
+                rotateY: 0,
+                rotateZ: -2.5,
+              }),
+            () => {
+              setIsJacketRevealed(true)
+            }
+          )
+        }
+      }
+    } else if (hasSlideInTransition) {
+      attached = completeAlbumTransitionSetup(
+        incomingTransition.direction,
+        incomingTransition.album.slug,
+        (tr) => ({
+          ...tr.startPose,
+          centerX: -viewport.width / 2 - tr.startPose.size * 0.72,
+          rotateZ: tr.startPose.rotateZ - 6,
+          shadowStrength: 0.35,
+        }),
+        () => {}
+      )
+    }
+
+    if (!attached) {
+      setIsJacketRevealed(true)
+      setRouteEntryPhase('idle')
+      setChromeEntered(true)
+      return
+    }
+
+    let innerRaf = 0
+    let settleTimer = 0
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        setRouteEntryPhase('settling')
+        setChromeEntered(true)
+        settleTimer = window.setTimeout(
+          () => {
+            setRouteEntryPhase('idle')
+          },
+          hasMatchedJacketTransition ? PLAYER_MATCH_VINYL_MS : PLAYER_SLIDE_IN_MS
+        )
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(outerRaf)
+      window.cancelAnimationFrame(innerRaf)
+      window.clearTimeout(settleTimer)
+    }
+  }, [hasMatchedJacketTransition, hasSlideInTransition, incomingTransition])
+
+  // Fade-in transition when entering /player without an album cover handoff
   useEffect(() => {
+    if (entered) {
+      return
+    }
     let innerRaf = 0
     const outerRaf = window.requestAnimationFrame(() => {
       innerRaf = window.requestAnimationFrame(() => {
@@ -170,27 +646,30 @@ function NowPlayingPage() {
       window.cancelAnimationFrame(outerRaf)
       window.cancelAnimationFrame(innerRaf)
     }
-  }, [])
+  }, [entered])
 
-  // Sync document background with active album theme
+  const stageBg = activeAlbum ? activeAlbum.theme.dominant : EMPTY_DECK_BG
+  const isDarkTheme = activeAlbum ? activeAlbum.theme.isDark : true
+
+  // Sync document background with active album theme (or charcoal default when deck is empty)
   useEffect(() => {
-    if (!activeAlbum) {
-      return
-    }
     const html = document.documentElement
     const body = document.body
     const prevHtmlBg = html.style.backgroundColor
     const prevBodyBg = body.style.backgroundColor
-    html.style.backgroundColor = activeAlbum.theme.dominant
-    body.style.backgroundColor = activeAlbum.theme.dominant
+    html.style.backgroundColor = stageBg
+    body.style.backgroundColor = stageBg
     return () => {
       html.style.backgroundColor = prevHtmlBg
       body.style.backgroundColor = prevBodyBg
     }
-  }, [activeAlbum])
+  }, [stageBg])
 
   // Keyboard shortcuts: Space toggles play/pause, Left/Right glide to prev/next vinyl
   useEffect(() => {
+    if (isEmptyDeck || isMountingDisc) {
+      return
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       const tagName = (event.target as { tagName?: string } | null)?.tagName
       if (tagName === 'BUTTON' || tagName === 'INPUT') {
@@ -211,20 +690,17 @@ function NowPlayingPage() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [finishSlideTo, isDeckSliding, tracks.length])
+  }, [finishSlideTo, isDeckSliding, isEmptyDeck, isMountingDisc, tracks.length])
 
-  if (!activeAlbum || !activeTrack) {
-    return null
-  }
-
-  const textColor = activeAlbum.theme.isDark
-    ? 'rgba(255, 255, 255, 0.94)'
-    : 'rgba(18, 18, 22, 0.92)'
-  const mutedColor = activeAlbum.theme.isDark
-    ? 'rgba(255, 255, 255, 0.62)'
-    : 'rgba(18, 18, 22, 0.58)'
+  const textColor = isDarkTheme ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
+  const lyricColor = isDarkTheme ? 'rgba(255, 255, 255, 0.78)' : 'rgba(18, 18, 22, 0.72)'
+  const mutedColor = isDarkTheme ? 'rgba(255, 255, 255, 0.62)' : 'rgba(18, 18, 22, 0.58)'
+  const lyrics = useTrackLyrics(activeTrack)
 
   const handleTogglePlay = () => {
+    if (!activeAlbum || !activeTrack) {
+      return
+    }
     if (player.albumSlug === activeAlbum.slug) {
       togglePlayPause()
     } else {
@@ -233,6 +709,9 @@ function NowPlayingPage() {
   }
 
   const handleTonearmSeek = (nextProgress: number) => {
+    if (!activeAlbum || !activeTrack) {
+      return
+    }
     if (player.albumSlug !== activeAlbum.slug) {
       playTrack(activeAlbum, activeTrack)
     }
@@ -253,7 +732,7 @@ function NowPlayingPage() {
     if (event.button !== 0 && event.pointerType === 'mouse') {
       return
     }
-    if (isSettling) {
+    if (isEmptyDeck || isMountingDisc || isRouteEntering || isSettling) {
       return
     }
     const stride = getSlideStride(event.currentTarget.clientWidth)
@@ -374,33 +853,55 @@ function NowPlayingPage() {
     }
   }
 
-  const centerTrackIdx = wrapIndex(activeTrackIdx + previewStep, tracks.length)
+  const centerTrackIdx =
+    tracks.length > 0 ? wrapIndex(activeTrackIdx + previewStep, tracks.length) : 0
   const centerTrack = tracks[centerTrackIdx] ?? activeTrack
-  const prevTrack = tracks[wrapIndex(centerTrackIdx - 1, tracks.length)] ?? activeTrack
-  const nextTrack = tracks[wrapIndex(centerTrackIdx + 1, tracks.length)] ?? activeTrack
+  const showActiveLyrics =
+    !isEmptyDeck && Boolean(activeTrack) && centerTrack?.id === activeTrack?.id && Boolean(lyrics)
+  const activeLyricIdx = showActiveLyrics && lyrics ? findActiveLyricIndex(lyrics, currentTime) : -1
+  const activeLyricText = activeLyricIdx >= 0 && lyrics ? (lyrics[activeLyricIdx]?.text ?? '') : ''
+  const prevTrack =
+    tracks.length > 0 ? (tracks[wrapIndex(centerTrackIdx - 1, tracks.length)] ?? activeTrack) : null
+  const nextTrack =
+    tracks.length > 0 ? (tracks[wrapIndex(centerTrackIdx + 1, tracks.length)] ?? activeTrack) : null
 
   const carouselSlots: Array<{ slot: -1 | 0 | 1; track: Track }> =
-    tracks.length > 1
-      ? [
-          { slot: -1, track: prevTrack },
-          { slot: 0, track: centerTrack },
-          { slot: 1, track: nextTrack },
-        ]
-      : [{ slot: 0, track: centerTrack }]
+    !activeAlbum || !centerTrack
+      ? []
+      : isMountingDisc || isRouteEntering || tracks.length <= 1 || !prevTrack || !nextTrack
+        ? [{ slot: 0, track: centerTrack }]
+        : [
+            { slot: -1, track: prevTrack },
+            { slot: 0, track: centerTrack },
+            { slot: 1, track: nextTrack },
+          ]
+
+  const isRouteSlideEntering = hasSlideInTransition && routeEntryPhase === 'entering'
+  const isRouteMatchEntering = hasMatchedJacketTransition && routeEntryPhase === 'entering'
+  const isRouteSettling = routeEntryPhase === 'settling'
 
   const carouselTransition =
-    isSettling && !isSwiping
-      ? `transform ${SLIDE_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
-      : 'none'
+    mountPhase === 'entering' || routeEntryPhase === 'entering'
+      ? 'none'
+      : mountPhase === 'settling'
+        ? `transform ${MOUNT_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+        : isRouteSettling
+          ? hasMatchedJacketTransition
+            ? 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, opacity 420ms ease-out 30ms'
+            : 'transform 780ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
+          : isSettling && !isSwiping
+            ? `transform ${SLIDE_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+            : 'none'
 
   return (
     <main
-      className="relative h-dvh w-full touch-pan-y overflow-hidden transition-opacity duration-360 ease-out select-none"
+      className="relative h-dvh w-full touch-pan-y overflow-hidden transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none"
       onClickCapture={handleStageClickCapture}
       onPointerCancel={handleStagePointerEnd}
       onPointerDown={handleStagePointerDown}
       onPointerMove={handleStagePointerMove}
       onPointerUp={handleStagePointerEnd}
+      ref={stageRef}
       style={{
         color: textColor,
         opacity: entered ? 1 : 0,
@@ -421,7 +922,8 @@ function NowPlayingPage() {
         {/* Layer 1 (z-10): Stationary recessed tonearm plinth underneath the sliding vinyls */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pr-16 pb-28"
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pr-16 pb-28 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ opacity: chromeEntered ? 1 : 0 }}
         >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
@@ -433,88 +935,122 @@ function NowPlayingPage() {
           </div>
         </div>
 
+        {/* Layer 1.5 (z-[12]): Bare matte white platter when empty (and while first disc slides in) */}
+        {showEmptyPlatter ? (
+          <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center pr-16 pb-28">
+            <div className="relative flex items-center">
+              <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
+              <div className="relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+                <div className="relative h-full w-full scale-[0.95]">
+                  <VinylPlatter className="h-full w-full" />
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {/* Layer 2 (z-[15]): Continuously draggable 3-slot parallax jacket (0.70x) + vinyl (1.20x) carousel */}
         <div className="absolute inset-0 z-[15]">
-          {carouselSlots.map(({ slot, track }) => {
-            const isCenterSlot = slot === 0
-            const vinylBasePct = slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_VINYL_PARALLAX * 100
-            const jacketBasePct =
-              slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_JACKET_PARALLAX * 100
-            const vinylTransform = `translate3d(calc(${vinylBasePct}% + ${(slideOffsetX * LANDSCAPE_VINYL_PARALLAX).toFixed(1)}px), 0, 0)`
-            const jacketTransform = `translate3d(calc(${jacketBasePct}% + ${(slideOffsetX * LANDSCAPE_JACKET_PARALLAX).toFixed(1)}px), 0, 0)`
-            return (
-              <div className="pointer-events-none absolute inset-0" key={`${slot}-${track.id}`}>
-                {/* Vinyl disc layer (moves faster: 1.20x, sits behind the opaque jacket opening) */}
-                <div
-                  className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center pr-16 pb-28 will-change-transform"
-                  style={{
-                    transform: vinylTransform,
-                    transition: carouselTransition,
-                  }}
-                >
-                  <div className="relative flex items-center">
-                    <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-                    <div className="pointer-events-auto relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
-                      <div
-                        className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
-                        }`}
-                      >
-                        <VinylDisc
-                          album={activeAlbum}
-                          artistName={catalog.artist.name}
-                          className="h-full w-full"
-                          coverUrl={coverUrl}
-                          isPlaying={isCenterSlot && isTonearmEngaged}
-                          labelStyle="cover"
-                          onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
-                          track={track}
-                        />
+          {activeAlbum
+            ? carouselSlots.map(({ slot, track }) => {
+                const isCenterSlot = slot === 0
+                const vinylBasePct =
+                  slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_VINYL_PARALLAX * 100
+                const jacketBasePct =
+                  slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_JACKET_PARALLAX * 100
+                const vinylTransform =
+                  mountPhase === 'entering' || isRouteSlideEntering
+                    ? 'translate3d(-145%, 0, 0)'
+                    : isRouteMatchEntering
+                      ? 'translate3d(-34%, 0, 0)'
+                      : `translate3d(calc(${vinylBasePct}% + ${(slideOffsetX * LANDSCAPE_VINYL_PARALLAX).toFixed(1)}px), 0, 0)`
+                const jacketTransform =
+                  mountPhase === 'entering' || isRouteSlideEntering
+                    ? 'translate3d(-115%, 0, 0)'
+                    : `translate3d(calc(${jacketBasePct}% + ${(slideOffsetX * LANDSCAPE_JACKET_PARALLAX).toFixed(1)}px), 0, 0)`
+                return (
+                  <div className="pointer-events-none absolute inset-0" key={`${slot}-${track.id}`}>
+                    {/* Vinyl disc layer (moves faster: 1.20x, sits behind the opaque jacket opening) */}
+                    <div
+                      className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center pr-16 pb-28 will-change-transform"
+                      style={{
+                        transform: vinylTransform,
+                        opacity: isRouteMatchEntering ? 0 : 1,
+                        transition: carouselTransition,
+                      }}
+                    >
+                      <div className="relative flex items-center">
+                        <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
+                        <div className="pointer-events-auto relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+                          <div
+                            className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
+                            }`}
+                          >
+                            <VinylDisc
+                              album={activeAlbum}
+                              artistName={catalog.artist.name}
+                              className="h-full w-full"
+                              coverUrl={coverUrl}
+                              isPlaying={isCenterSlot && isTonearmEngaged}
+                              labelStyle="cover"
+                              onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
+                              track={track}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Album jacket layer (always opaque, moves slower: 0.70x, solidly covers vinyl) */}
+                    <div
+                      className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center pr-16 pb-28 will-change-transform"
+                      style={{
+                        transform: jacketTransform,
+                        transition: carouselTransition,
+                      }}
+                    >
+                      <div className="relative flex items-center">
+                        <div
+                          className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] -rotate-[2.5deg] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
+                          ref={isCenterSlot ? landscapeJacketRef : undefined}
+                          style={{
+                            backgroundColor: activeAlbum.theme.accent,
+                            visibility: isCenterSlot && !isJacketRevealed ? 'hidden' : 'visible',
+                          }}
+                        >
+                          {coverUrl ? (
+                            <img
+                              alt={`${activeAlbum.title} 专辑封面`}
+                              className="h-full w-full object-cover"
+                              draggable={false}
+                              src={coverUrl}
+                            />
+                          ) : null}
+                        </div>
+                        <div className="-ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]" />
                       </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Album jacket layer (always opaque, moves slower: 0.70x, solidly covers vinyl) */}
-                <div
-                  className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center pr-16 pb-28 will-change-transform"
-                  style={{
-                    transform: jacketTransform,
-                    transition: carouselTransition,
-                  }}
-                >
-                  <div className="relative flex items-center">
-                    <div
-                      className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] -rotate-[2.5deg] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
-                      style={{ backgroundColor: activeAlbum.theme.accent }}
-                    >
-                      {coverUrl ? (
-                        <img
-                          alt={`${activeAlbum.title} 专辑封面`}
-                          className="h-full w-full object-cover"
-                          draggable={false}
-                          src={coverUrl}
-                        />
-                      ) : null}
-                    </div>
-                    <div className="-ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]" />
-                  </div>
-                </div>
-              </div>
-            )
-          })}
+                )
+              })
+            : null}
         </div>
 
         {/* Layer 3 (z-20): Stationary interactive tonearm above the sliding vinyls */}
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center pr-16 pb-28">
+        <div
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center pr-16 pb-28 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ opacity: chromeEntered ? 1 : 0 }}
+        >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
             <div className="relative -ml-[12%] aspect-square w-[min(38dvw,60dvh,446px)]">
               <div className="pointer-events-none absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
+                  isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
-                  onDragZoneChange={setDragParkedOverride}
+                  onDragZoneChange={isEmptyDeck ? undefined : setDragParkedOverride}
                   onPark={handleTonearmPark}
                   onSeekProgress={handleTonearmSeek}
                   onToggle={handleTogglePlay}
@@ -533,7 +1069,8 @@ function NowPlayingPage() {
           {/* Layer 1 (z-10): Stationary recessed tonearm plinth */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ opacity: chromeEntered ? 1 : 0 }}
           >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
               <div className="absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
@@ -542,50 +1079,73 @@ function NowPlayingPage() {
             </div>
           </div>
 
+          {/* Layer 1.5 (z-[12]): Bare matte white platter when empty (and while first disc slides in) */}
+          {showEmptyPlatter ? (
+            <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center">
+              <div className={PORTRAIT_STAGE_BOX_CLASS}>
+                <div className="relative h-full w-full scale-[0.95]">
+                  <VinylPlatter className="h-full w-full" />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           {/* Layer 2 (z-[15]): Continuously draggable 3-slot vinyl carousel */}
           <div className="absolute inset-0 z-[15]">
-            {carouselSlots.map(({ slot, track }) => {
-              const isCenterSlot = slot === 0
-              return (
-                <div
-                  className="absolute inset-0 flex items-center justify-center will-change-transform"
-                  key={`${slot}-${track.id}`}
-                  style={{
-                    transform: `translate3d(calc(${slot * PORTRAIT_STRIDE_MULTIPLIER * 100}% + ${slideOffsetX.toFixed(1)}px), 0, 0)`,
-                    transition: carouselTransition,
-                  }}
-                >
-                  <div className={PORTRAIT_STAGE_BOX_CLASS}>
+            {activeAlbum
+              ? carouselSlots.map(({ slot, track }) => {
+                  const isCenterSlot = slot === 0
+                  const portraitTransform =
+                    mountPhase === 'entering'
+                      ? 'translate3d(-135%, 0, 0)'
+                      : isRouteSlideEntering
+                        ? 'translate3d(-125%, 0, 0)'
+                        : `translate3d(calc(${slot * PORTRAIT_STRIDE_MULTIPLIER * 100}% + ${slideOffsetX.toFixed(1)}px), 0, 0)`
+                  return (
                     <div
-                      className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
-                      }`}
+                      className="absolute inset-0 flex items-center justify-center will-change-transform"
+                      key={`${slot}-${track.id}`}
+                      style={{
+                        transform: portraitTransform,
+                        transition: carouselTransition,
+                      }}
                     >
-                      <VinylDisc
-                        album={activeAlbum}
-                        artistName={catalog.artist.name}
-                        className="h-full w-full"
-                        coverUrl={coverUrl}
-                        isPlaying={isCenterSlot && isTonearmEngaged}
-                        labelStyle="cover"
-                        onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
-                        track={track}
-                      />
+                      <div className={PORTRAIT_STAGE_BOX_CLASS}>
+                        <div
+                          className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
+                          }`}
+                        >
+                          <VinylDisc
+                            album={activeAlbum}
+                            artistName={catalog.artist.name}
+                            className="h-full w-full"
+                            coverUrl={coverUrl}
+                            isPlaying={isCenterSlot && isTonearmEngaged}
+                            labelStyle="cover"
+                            onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
+                            track={track}
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              )
-            })}
+                  )
+                })
+              : null}
           </div>
 
           {/* Layer 3 (z-20): Stationary interactive tonearm */}
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ opacity: chromeEntered ? 1 : 0 }}
+          >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
               <div className="pointer-events-none absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
+                  isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
-                  onDragZoneChange={setDragParkedOverride}
+                  onDragZoneChange={isEmptyDeck ? undefined : setDragParkedOverride}
                   onPark={handleTonearmPark}
                   onSeekProgress={handleTonearmSeek}
                   onToggle={handleTogglePlay}
@@ -598,19 +1158,97 @@ function NowPlayingPage() {
       </div>
 
       {/* Unified track/album title + reserved lyrics slot at consistent vertical position across mobile & desktop */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 landscape:px-10 landscape:pr-24">
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none landscape:px-10 landscape:pr-24"
+        style={{ opacity: chromeEntered ? 1 : 0 }}
+      >
         <div className="mx-auto w-full max-w-lg landscape:max-w-none">
-          <TrackMetaMarquee
-            albumTitle={activeAlbum.title}
-            key={`${activeAlbum.slug}-${centerTrack.id}`}
-            mutedColor={mutedColor}
-            trackTitle={centerTrack.title}
+          {activeAlbum && centerTrack ? (
+            <TrackMetaMarquee
+              albumTitle={activeAlbum.title}
+              key={`${activeAlbum.slug}-${centerTrack.id}`}
+              mutedColor={mutedColor}
+              trackTitle={centerTrack.title}
+            />
+          ) : (
+            <div className="w-full">
+              <h1
+                className="relative -my-0.5 flex w-full justify-start py-0.5 whitespace-nowrap landscape:justify-center"
+                style={{ color: mutedColor }}
+              >
+                <span className="font-album-title -translate-y-[0.08em] text-2xl leading-none tracking-tight">
+                  未放置唱片
+                </span>
+              </h1>
+            </div>
+          )}
+          {/* Fixed-height single-line lyrics slot so title never shifts vertically when lyrics are absent */}
+          <SingleLineLyric
+            color={lyricColor}
+            lineKey={`${activeTrack?.id ?? ''}-${activeLyricIdx}`}
+            text={activeLyricText}
           />
-          {/* Fixed-height lyrics slot so title never shifts vertically when lyrics are absent */}
-          <div aria-hidden="true" className="mt-1 h-5" />
         </div>
       </div>
     </main>
+  )
+}
+
+const LYRIC_EXIT_MS = 440
+
+function SingleLineLyric({
+  lineKey,
+  text,
+  color,
+}: {
+  lineKey: string
+  text: string
+  color: string
+}) {
+  const prevRef = useRef<{ key: string; text: string }>({ key: lineKey, text })
+  const [exiting, setExiting] = useState<{ key: string; text: string } | null>(null)
+
+  useEffect(() => {
+    const prev = prevRef.current
+    if (prev.key === lineKey && prev.text === text) {
+      return
+    }
+    prevRef.current = { key: lineKey, text }
+
+    if (!prev.text || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setExiting(null)
+      return
+    }
+
+    setExiting(prev)
+    const timer = window.setTimeout(() => {
+      setExiting((current) => (current?.key === prev.key ? null : current))
+    }, LYRIC_EXIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [lineKey, text])
+
+  return (
+    <div className="relative mt-3 flex h-5 w-full items-center justify-start overflow-hidden landscape:justify-center">
+      {exiting ? (
+        <p
+          aria-hidden="true"
+          className="lyric-line-exit pointer-events-none absolute inset-0 m-0 flex items-center justify-start landscape:justify-center"
+          key={`exit-${exiting.key}`}
+          style={{ color }}
+        >
+          <span className="max-w-full truncate text-sm leading-5 font-normal">{exiting.text}</span>
+        </p>
+      ) : null}
+      {text ? (
+        <p
+          className="lyric-line-enter m-0 max-w-full truncate text-sm leading-5 font-normal"
+          key={`enter-${lineKey}`}
+          style={{ color }}
+        >
+          {text}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -682,19 +1320,14 @@ function TrackMetaMarquee({
   return (
     <div className="w-full" ref={containerRef}>
       <h1
-        className={`relative -my-0.5 flex overflow-hidden py-0.5 whitespace-nowrap ${
+        className={`relative -my-0.5 flex w-full overflow-hidden py-0.5 whitespace-nowrap ${
           marquee.overflowing
-            ? '-mx-4 justify-start px-4'
-            : 'w-full justify-start landscape:justify-center'
+            ? 'vinyl-marquee-mask justify-start'
+            : 'justify-start landscape:justify-center'
         }`}
         style={
           marquee.overflowing
-            ? {
-                maskImage:
-                  'linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-              }
+            ? ({ '--marquee-duration': `${marquee.durationSec.toFixed(2)}s` } as CSSProperties)
             : undefined
         }
       >
@@ -702,11 +1335,6 @@ function TrackMetaMarquee({
           className={`inline-flex w-max items-center ${
             marquee.overflowing ? 'vinyl-marquee-track' : ''
           }`}
-          style={
-            marquee.overflowing
-              ? ({ '--marquee-duration': `${marquee.durationSec.toFixed(2)}s` } as CSSProperties)
-              : undefined
-          }
         >
           <span className={`inline-flex items-center ${marquee.overflowing ? 'pr-12' : ''}`}>
             <span className="inline-flex items-center" ref={contentRef}>

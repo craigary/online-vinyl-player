@@ -1,8 +1,17 @@
-import { memo, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  memo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 
 export interface VinylTonearmProps {
   /** Whether the tonearm is actively playing on the vinyl grooves. */
   isEngaged: boolean
+  /** When true (bare platter with no record), clicking does nothing and dragging retracts after a brief pause. */
+  isEmptyPlatter?: boolean
   /** Playback progress in [0, 1] for subtle groove tracking. */
   progress: number
   onToggle: () => void
@@ -19,6 +28,7 @@ const REST_ANGLE_DEG = 0
 const GROOVE_START_DEG = 7
 const GROOVE_END_DEG = 26
 const PARK_THRESHOLD_DEG = 4
+const EMPTY_RETRACT_PAUSE_MS = 280
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
@@ -38,17 +48,17 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
     <div aria-hidden="true" className={`pointer-events-none ${className}`}>
       <svg className="h-full w-full overflow-visible" fill="none" viewBox="0 0 140 340">
         <defs>
-          <radialGradient cx="50%" cy="45%" id={plinthGradientId} r="55%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.2)" />
-            <stop offset="68%" stopColor="rgba(255,255,255,0.05)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.28)" />
+          <radialGradient cx="50%" cy="46%" id={plinthGradientId} r="62%">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
+            <stop offset="65%" stopColor="rgba(255,255,255,0.03)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0.12)" />
           </radialGradient>
         </defs>
         <rect
           fill={`url(#${plinthGradientId})`}
           height="84"
           rx="28"
-          stroke="rgba(255,255,255,0.16)"
+          stroke="rgba(255,255,255,0.22)"
           strokeWidth="1"
           width="56"
           x="60"
@@ -61,6 +71,7 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
 
 export const VinylTonearm = memo(function VinylTonearm({
   isEngaged,
+  isEmptyPlatter = false,
   progress,
   onToggle,
   onSeekProgress,
@@ -71,6 +82,7 @@ export const VinylTonearm = memo(function VinylTonearm({
   const rodGradientId = useId()
   const gimbalGradientId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
+  const retractTimerRef = useRef<number | null>(null)
   const dragRef = useRef<{
     pointerId: number | null
     startX: number
@@ -85,12 +97,33 @@ export const VinylTonearm = memo(function VinylTonearm({
     lastAngle: REST_ANGLE_DEG,
   })
   const [dragAngle, setDragAngle] = useState<number | null>(null)
+  const [heldAngle, setHeldAngle] = useState<number | null>(null)
+
+  const clearRetractTimer = () => {
+    if (retractTimerRef.current !== null) {
+      window.clearTimeout(retractTimerRef.current)
+      retractTimerRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    if (!isEmptyPlatter) {
+      clearRetractTimer()
+      setHeldAngle(null)
+    }
+  }, [isEmptyPlatter])
+
+  useEffect(() => {
+    return () => {
+      clearRetractTimer()
+    }
+  }, [])
 
   const clampedProgress = clamp(progress, 0, 1)
   const playbackAngleDeg = isEngaged
     ? GROOVE_START_DEG + clampedProgress * (GROOVE_END_DEG - GROOVE_START_DEG)
     : REST_ANGLE_DEG
-  const displayAngleDeg = dragAngle ?? playbackAngleDeg
+  const displayAngleDeg = dragAngle ?? heldAngle ?? playbackAngleDeg
 
   const computeAngleFromPointer = (clientX: number, clientY: number): number => {
     const el = containerRef.current
@@ -113,6 +146,8 @@ export const VinylTonearm = memo(function VinylTonearm({
     }
     event.preventDefault()
     event.stopPropagation()
+    clearRetractTimer()
+    setHeldAngle(null)
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = {
       pointerId: event.pointerId,
@@ -153,6 +188,20 @@ export const VinylTonearm = memo(function VinylTonearm({
     setDragAngle(null)
     onDragZoneChange?.(null)
 
+    if (isEmptyPlatter) {
+      if (!state.moved || state.lastAngle < PARK_THRESHOLD_DEG) {
+        return
+      }
+      // Pause briefly over the bare platter before automatically retracting to rest
+      setHeldAngle(state.lastAngle)
+      clearRetractTimer()
+      retractTimerRef.current = window.setTimeout(() => {
+        retractTimerRef.current = null
+        setHeldAngle(null)
+      }, EMPTY_RETRACT_PAUSE_MS)
+      return
+    }
+
     if (!state.moved) {
       onToggle()
       return
@@ -186,9 +235,9 @@ export const VinylTonearm = memo(function VinylTonearm({
             <stop offset="100%" stopColor="#6f747e" />
           </linearGradient>
           <linearGradient id={gimbalGradientId} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
-            <stop offset="55%" stopColor="rgba(255,255,255,0.04)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.22)" />
+            <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
+            <stop offset="55%" stopColor="rgba(255,255,255,0.03)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0.1)" />
           </linearGradient>
         </defs>
 
@@ -207,10 +256,10 @@ export const VinylTonearm = memo(function VinylTonearm({
             cy="38"
             fill={`url(#${gimbalGradientId})`}
             r="22"
-            stroke="rgba(255,255,255,0.18)"
+            stroke="rgba(255,255,255,0.2)"
             strokeWidth="1"
           />
-          <circle cx="88" cy="38" fill="none" r="15" stroke="rgba(0,0,0,0.2)" strokeWidth="0.75" />
+          <circle cx="88" cy="38" fill="none" r="15" stroke="rgba(0,0,0,0.11)" strokeWidth="0.75" />
 
           {/* Counterweight & pivot block */}
           <rect fill="#1a1c20" height="32" rx="4" width="22" x="77" y="19" />
@@ -223,7 +272,11 @@ export const VinylTonearm = memo(function VinylTonearm({
           {/* Interactive headshell collar, angled cartridge & tight drag target */}
           <g
             aria-label={
-              isEngaged ? '点击或拖动唱针头调节播放进度' : '点击或拖动唱针头到唱片开始播放'
+              isEmptyPlatter
+                ? '唱机尚未放置唱片'
+                : isEngaged
+                  ? '点击或拖动唱针头调节播放进度'
+                  : '点击或拖动唱针头到唱片开始播放'
             }
             aria-valuemax={100}
             aria-valuemin={0}
@@ -232,6 +285,9 @@ export const VinylTonearm = memo(function VinylTonearm({
               dragAngle !== null ? 'cursor-grabbing' : 'cursor-grab'
             }`}
             onKeyDown={(event) => {
+              if (isEmptyPlatter) {
+                return
+              }
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
                 onToggle()

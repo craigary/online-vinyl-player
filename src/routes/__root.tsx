@@ -4,8 +4,11 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
 import { PlayerDock } from '#/components/PlayerDock'
+import { catalog } from '#/lib/catalog'
 
 import appCss from '../styles.css?url'
+
+const SITE_TITLE = `${catalog.artist.name} FM`
 
 export const Route = createRootRoute({
   head: () => ({
@@ -16,12 +19,40 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       { name: 'theme-color', content: '#e4e5e9' },
-      { title: '李志 · Online Vinyl Player' },
+      { title: SITE_TITLE },
     ],
     links: [
       {
+        rel: 'icon',
+        href: '/favicon.ico',
+        sizes: '32x32',
+      },
+      {
+        rel: 'icon',
+        href: '/icon-96.png',
+        type: 'image/png',
+        sizes: '96x96',
+      },
+      {
+        rel: 'apple-touch-icon',
+        href: '/apple-touch-icon.png',
+        sizes: '180x180',
+      },
+      {
+        rel: 'manifest',
+        href: '/manifest.webmanifest',
+      },
+      {
         rel: 'stylesheet',
         href: '/fonts/chill-jinshu-song/result.css',
+      },
+      {
+        rel: 'stylesheet',
+        href: '/fonts/honor-sans-cn-regular/result.css',
+      },
+      {
+        rel: 'stylesheet',
+        href: '/fonts/honor-sans-cn-medium/result.css',
       },
       {
         rel: 'stylesheet',

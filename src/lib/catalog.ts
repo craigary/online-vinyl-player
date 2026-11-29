@@ -26,7 +26,6 @@ export interface Track {
   id: string
   trackNumber: number
   discNumber: number
-  side: string
   title: string
   duration: number
   audioKey: string
@@ -238,5 +237,34 @@ export function formatTrackDuration(seconds: number): string {
   const rounded = Math.max(0, Math.round(seconds))
   const mins = Math.floor(rounded / 60)
   const secs = rounded % 60
-  return `${mins}'${String(secs).padStart(2, '0')}"`
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
+export function formatReleaseDate(releaseDate: string): string {
+  const trimmed = releaseDate.trim()
+  const match = /^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?$/.exec(trimmed)
+  if (!match) {
+    return trimmed
+  }
+  const [, year, month, day] = match
+  if (!month) {
+    return `${year}年`
+  }
+  if (!day) {
+    return `${year}年${Number(month)}月`
+  }
+  return `${year}年${Number(month)}月${Number(day)}日`
+}
+
+export function formatAlbumDuration(totalSeconds: number): string {
+  const totalMinutes = Math.max(1, Math.round(totalSeconds / 60))
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours === 0) {
+    return `${minutes} 分钟`
+  }
+  if (minutes === 0) {
+    return `${hours} 小时`
+  }
+  return `${hours} 小时 ${minutes} 分钟`
 }

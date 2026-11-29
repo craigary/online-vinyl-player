@@ -1,12 +1,15 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { Modal } from '#/components/Modal'
 import {
   cancelAlbumTransition,
   completeAlbumTransitionSetup,
+  consumeExitingPlayer,
   getActiveAlbumTransition,
   rectToDetailSleevePose,
   registerAlbumReturnHandler,
+  registerAlbumToPlayerHandler,
   resolveDetailTargetAngles,
   startAlbumTransition,
 } from '#/lib/albumTransition'
@@ -17,6 +20,8 @@ import {
   catalog,
   computeStageMetrics,
   ensureShelfStateForDirectAlbumVisit,
+  formatAlbumDuration,
+  formatReleaseDate,
   formatTrackDuration,
   getMediaUrl,
   getOptimizedCoverUrl,
@@ -40,8 +45,9 @@ export const Route = createFileRoute('/album/$albumSlug')({
     return { album }
   },
   head: ({ loaderData }) => {
+    const siteTitle = `${catalog.artist.name} FM`
     if (!loaderData) {
-      return { meta: [{ title: `${catalog.artist.name} · Online Vinyl Player` }] }
+      return { meta: [{ title: siteTitle }] }
     }
     const { album } = loaderData
     const ogImage = getOptimizedCoverUrl(album.cover.ogKey, {
@@ -51,9 +57,9 @@ export const Route = createFileRoute('/album/$albumSlug')({
     })
     return {
       meta: [
-        { title: `${album.title} · ${catalog.artist.name}` },
+        { title: `${album.title} · ${siteTitle}` },
         { name: 'theme-color', content: album.theme.dominant },
-        { property: 'og:title', content: `${album.title} — ${catalog.artist.name}` },
+        { property: 'og:title', content: `${album.title} · ${siteTitle}` },
         ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
       ],
     }
@@ -68,13 +74,19 @@ function AlbumDetailPage() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const coverButtonRef = useRef<HTMLButtonElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
+  const descriptionRef = useRef<HTMLParagraphElement>(null)
+  const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false)
+  const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
 
   const [hasIncomingTransition] = useState(() => {
     const tr = getActiveAlbumTransition()
     return Boolean(tr && tr.direction === 'to-album' && tr.album.slug === album.slug)
   })
+  const [hasFromPlayerFade] = useState(() => !hasIncomingTransition && consumeExitingPlayer())
   const [isCoverRevealed, setIsCoverRevealed] = useState(() => !hasIncomingTransition)
-  const [isContentEntered, setIsContentEntered] = useState(() => !hasIncomingTransition)
+  const [isContentEntered, setIsContentEntered] = useState(
+    () => !hasIncomingTransition && !hasFromPlayerFade
+  )
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -87,6 +99,56 @@ function AlbumDetailPage() {
 
   const isPlayingThisAlbum = player.albumSlug === album.slug
   const isActivelyPlayingThisAlbum = isPlayingThisAlbum && player.isPlaying
+  const albumDescription = album.description.trim()
+  const albumDescriptionParagraphs = albumDescription
+    ? albumDescription
+        .replaceAll(/\n{3,}/g, '\n\n')
+        .split('\n\n')
+        .map((paragraph) => paragraph.trim())
+        .filter(Boolean)
+    : []
+  const releaseYearMatch = album.releaseDate.match(/^(\d{4})/)
+  const albumModalSubtitle = releaseYearMatch
+    ? `${catalog.artist.name} · ${releaseYearMatch[1]}年`
+    : catalog.artist.name
+  const formattedReleaseDate = formatReleaseDate(album.releaseDate)
+  const totalDurationSeconds = album.tracks.reduce((sum, track) => sum + track.duration, 0)
+  const formattedTotalDuration = formatAlbumDuration(totalDurationSeconds)
+  const discGroups: Array<{ discNumber: number; tracks: Array<Track> }> = []
+  for (const track of album.tracks) {
+    const currentGroup = discGroups.at(-1)
+    if (currentGroup && currentGroup.discNumber === track.discNumber) {
+      currentGroup.tracks.push(track)
+    } else {
+      discGroups.push({ discNumber: track.discNumber, tracks: [track] })
+    }
+  }
+  const hasMultipleDiscs = discGroups.length > 1
+  const revealDelay = (delayMs: number) =>
+    hasIncomingTransition || hasFromPlayerFade ? { transitionDelay: `${delayMs}ms` } : undefined
+  const trackRevealBaseMs = albumDescription ? 95 : 70
+  const trackRevealStepMs = 26
+  const maxStaggerIndex = 10
+  let revealCursor = 0
+  const discRevealGroups: Array<{
+    discNumber: number
+    labelIndex: number
+    tracks: Array<{ track: Track; revealIndex: number }>
+  }> = []
+  for (const group of discGroups) {
+    const labelIndex = hasMultipleDiscs ? revealCursor++ : -1
+    const tracks: Array<{ track: Track; revealIndex: number }> = []
+    for (const track of group.tracks) {
+      tracks.push({ track, revealIndex: revealCursor++ })
+    }
+    discRevealGroups.push({
+      discNumber: group.discNumber,
+      labelIndex,
+      tracks,
+    })
+  }
+  const footerRevealDelayMs =
+    trackRevealBaseMs + Math.min(revealCursor, maxStaggerIndex) * trackRevealStepMs
 
   // Recover if the SSR <img> already loaded or errored before React hydrated
   useEffect(() => {
@@ -123,11 +185,35 @@ function AlbumDetailPage() {
   const textColor = album.theme.isDark ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
   const mutedColor = album.theme.isDark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(18, 18, 22, 0.56)'
   const dividerColor = album.theme.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(18, 18, 22, 0.12)'
-  const buttonBorderColor = album.theme.isDark
-    ? 'rgba(255, 255, 255, 0.42)'
-    : 'rgba(18, 18, 22, 0.42)'
+  const playButtonBg = album.theme.isDark ? '#ffffff' : '#141518'
+  const playButtonColor = album.theme.dominant
   const rowHoverClass = album.theme.isDark ? 'hover:bg-white/8' : 'hover:bg-black/6'
   const activeRowBg = album.theme.isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(18, 18, 22, 0.07)'
+  const playButtonContent = (
+    <>
+      {isActivelyPlayingThisAlbum ? (
+        <svg
+          aria-hidden="true"
+          className="h-3.5 w-3.5 shrink-0"
+          fill="currentColor"
+          viewBox="0 0 16 16"
+        >
+          <rect height="11" rx="1" width="3.25" x="3.5" y="2.5" />
+          <rect height="11" rx="1" width="3.25" x="9.25" y="2.5" />
+        </svg>
+      ) : (
+        <svg
+          aria-hidden="true"
+          className="h-3.5 w-3.5 shrink-0"
+          fill="currentColor"
+          viewBox="0 0 16 16"
+        >
+          <path d="M4.2 2.75a1.1 1.1 0 0 1 1.65-.95l7.55 4.4a1.1 1.1 0 0 1 0 1.9l-7.55 4.4a1.1 1.1 0 0 1-1.65-.95V2.75Z" />
+        </svg>
+      )}
+      <span>{isActivelyPlayingThisAlbum ? '暂停' : '播放'}</span>
+    </>
+  )
 
   const handlePlayAlbum = useCallback(() => {
     if (isPlayingThisAlbum) {
@@ -195,13 +281,76 @@ function AlbumDetailPage() {
     returnToCoverflowRef.current = returnToCoverflow
   })
 
+  const goToPlayer = useCallback(
+    (playingAlbumSlug: string) => {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+      cancelAlbumTransition()
+
+      const coverEl = coverButtonRef.current
+      if (!reducedMotion && coverEl && typeof window !== 'undefined') {
+        const rect = coverEl.getBoundingClientRect()
+        const viewport = { width: window.innerWidth, height: window.innerHeight }
+        const metrics = computeStageMetrics(viewport.width, viewport.height)
+        const index = albums.findIndex((item) => item.slug === album.slug)
+        const savedOffset = getSavedShelfOffset()
+        const distance = index >= 0 ? index - savedOffset : 0
+        const startAngles = resolveDetailTargetAngles(metrics.orientation)
+        const isMatchedLandscape =
+          playingAlbumSlug === album.slug && metrics.orientation === 'landscape'
+
+        startAlbumTransition({
+          direction: isMatchedLandscape ? 'to-player-match' : 'to-player-exit',
+          album,
+          artistName: catalog.artist.name,
+          orientation: metrics.orientation,
+          viewport,
+          perspective: metrics.perspective,
+          distance,
+          coverUrl,
+          imageLoaded,
+          durationMs: isMatchedLandscape ? 560 : 620,
+          fadeOut: !isMatchedLandscape,
+          startPose: rectToDetailSleevePose({
+            rect,
+            viewport,
+            depth: metrics.sleeveDepth,
+            ...startAngles,
+          }),
+        })
+      }
+
+      void navigate({ to: '/player' })
+    },
+    [album, coverUrl, imageLoaded, navigate]
+  )
+
+  const goToPlayerRef = useRef(goToPlayer)
+  useIsomorphicLayoutEffect(() => {
+    goToPlayerRef.current = goToPlayer
+  })
+
   useIsomorphicLayoutEffect(() => {
     window.scrollTo(0, 0)
     const coverEl = coverButtonRef.current
     if (!hasIncomingTransition || !coverEl) {
       setIsCoverRevealed(true)
-      setIsContentEntered(true)
-      return
+      if (!hasFromPlayerFade) {
+        setIsContentEntered(true)
+        return
+      }
+      let innerRafId = 0
+      const outerRafId = window.requestAnimationFrame(() => {
+        innerRafId = window.requestAnimationFrame(() => {
+          setIsContentEntered(true)
+        })
+      })
+      return () => {
+        window.cancelAnimationFrame(outerRafId)
+        window.cancelAnimationFrame(innerRafId)
+      }
     }
 
     const rect = coverEl.getBoundingClientRect()
@@ -240,7 +389,7 @@ function AlbumDetailPage() {
       window.cancelAnimationFrame(outerRafId)
       window.cancelAnimationFrame(innerRafId)
     }
-  }, [album.slug, hasIncomingTransition])
+  }, [album.slug, hasFromPlayerFade, hasIncomingTransition])
 
   useEffect(() => {
     ensureShelfStateForDirectAlbumVisit(album.slug)
@@ -251,8 +400,14 @@ function AlbumDetailPage() {
     const unregisterReturnHandler = registerAlbumReturnHandler(() => {
       returnToCoverflowRef.current()
     })
+    const unregisterToPlayerHandler = registerAlbumToPlayerHandler((playingAlbumSlug) => {
+      goToPlayerRef.current(playingAlbumSlug)
+    })
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (document.querySelector('dialog:modal')) {
+          return
+        }
         event.preventDefault()
         returnToCoverflowRef.current()
       }
@@ -260,9 +415,40 @@ function AlbumDetailPage() {
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       unregisterReturnHandler()
+      unregisterToPlayerHandler()
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [album.slug])
+
+  useIsomorphicLayoutEffect(() => {
+    const el = descriptionRef.current
+    if (!el || !albumDescription) {
+      setIsDescriptionTruncated(false)
+      return
+    }
+
+    const measure = () => {
+      setIsDescriptionTruncated(el.scrollHeight > el.clientHeight + 1)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+
+    let cancelled = false
+    if ('fonts' in document) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          measure()
+        }
+      })
+    }
+
+    return () => {
+      cancelled = true
+      observer.disconnect()
+    }
+  }, [albumDescription])
 
   useEffect(() => {
     const html = document.documentElement
@@ -270,7 +456,7 @@ function AlbumDetailPage() {
     const prevHtmlBg = html.style.backgroundColor
     const prevBodyBg = body.style.backgroundColor
 
-    if (!hasIncomingTransition) {
+    if (!hasIncomingTransition && !hasFromPlayerFade) {
       const prevHtmlTransition = html.style.transition
       const prevBodyTransition = body.style.transition
       html.style.transition = 'none'
@@ -289,7 +475,7 @@ function AlbumDetailPage() {
       html.style.backgroundColor = prevHtmlBg
       body.style.backgroundColor = prevBodyBg
     }
-  }, [album.theme.dominant, hasIncomingTransition])
+  }, [album.theme.dominant, hasFromPlayerFade, hasIncomingTransition])
 
   return (
     <main
@@ -298,12 +484,13 @@ function AlbumDetailPage() {
         color: textColor,
       }}
     >
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-8 px-6 pt-[max(32px,env(safe-area-inset-top,0px))] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-3.5 pt-[max(32px,env(safe-area-inset-top,0px))] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
-        <section className="flex shrink-0 flex-col items-center justify-center landscape:w-[42%]">
+        <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:w-[42%]">
           <button
             aria-label={`返回封面墙（${album.title}）`}
-            className="group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)]"
+            className={`group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)] ${hasFromPlayerFade ? 'album-reveal' : ''}`}
+            data-entered={hasFromPlayerFade ? isContentEntered : undefined}
             onClick={returnToCoverflow}
             ref={coverButtonRef}
             style={{
@@ -375,97 +562,232 @@ function AlbumDetailPage() {
           </button>
 
           <button
-            className="mt-7 min-w-36 cursor-pointer rounded-full border px-10 py-2.5 text-sm font-semibold tracking-wide transition-[transform,opacity] duration-320 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97]"
+            className="album-reveal mt-7 hidden min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-9 py-2.5 text-[15px] font-medium tracking-wide focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97] landscape:absolute landscape:top-full landscape:left-1/2 landscape:inline-flex landscape:-translate-x-1/2"
+            data-entered={isContentEntered}
             onClick={handlePlayAlbum}
             style={{
-              borderColor: buttonBorderColor,
-              color: textColor,
+              backgroundColor: playButtonBg,
+              color: playButtonColor,
               outlineColor: textColor,
-              opacity: isContentEntered ? 1 : 0,
+              ...revealDelay(40),
             }}
             type="button"
           >
-            {isActivelyPlayingThisAlbum ? 'Pause' : 'Play'}
+            {playButtonContent}
           </button>
         </section>
 
-        {/* Right (landscape) / Bottom (portrait): Album Title + Tracklist */}
-        <section
-          className="flex w-full min-w-0 flex-1 flex-col transition-opacity duration-360 ease-out landscape:h-full landscape:max-h-[82dvh] landscape:overflow-hidden"
-          style={{ opacity: isContentEntered ? 1 : 0 }}
-        >
-          <header className="mb-4 shrink-0 text-center landscape:text-left">
-            <h1
-              className="text-xl font-semibold tracking-tight focus:outline-none landscape:text-2xl"
-              ref={headingRef}
-              tabIndex={-1}
+        {/* Right (landscape) / Bottom (portrait): Album Meta + Tracklist */}
+        <section className="flex w-full min-w-0 flex-1 flex-col landscape:max-h-[74dvh] landscape:overflow-hidden">
+          <header className="mb-5 shrink-0 px-2.5 text-center landscape:mb-4 landscape:pt-2 landscape:pr-4.5 landscape:text-left">
+            <div
+              className="album-reveal flex flex-col items-center gap-1.5 landscape:flex-row landscape:items-baseline landscape:justify-between landscape:gap-4"
+              data-entered={isContentEntered}
+              style={revealDelay(0)}
             >
-              {album.title}
-            </h1>
-          </header>
+              <h1
+                className="font-album-title text-xl tracking-tight focus:outline-none landscape:text-2xl"
+                ref={headingRef}
+                tabIndex={-1}
+              >
+                {album.title}
+              </h1>
+              <span className="shrink-0 text-sm tabular-nums" style={{ color: mutedColor }}>
+                {album.releaseDate}
+              </span>
+            </div>
 
-          <ol className="m-0 flex-1 list-none p-0 landscape:overflow-y-auto landscape:pr-2">
-            {album.tracks.map((track, idx) => {
-              const isCurrentTrack = isPlayingThisAlbum && player.trackId === track.id
-              const isTrackPlaying = isCurrentTrack && player.isPlaying
-              return (
-                <li
-                  key={track.id}
-                  style={{
-                    borderTop: idx === 0 ? 'none' : `1px solid ${dividerColor}`,
-                  }}
+            <div
+              className="album-reveal mt-5 flex justify-center landscape:hidden"
+              data-entered={isContentEntered}
+              style={revealDelay(40)}
+            >
+              <button
+                className="inline-flex min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-9 py-2.5 text-[15px] font-medium tracking-wide transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97]"
+                onClick={handlePlayAlbum}
+                style={{
+                  backgroundColor: playButtonBg,
+                  color: playButtonColor,
+                  outlineColor: textColor,
+                }}
+                type="button"
+              >
+                {playButtonContent}
+              </button>
+            </div>
+
+            {albumDescription ? (
+              <div
+                className="album-reveal relative mt-5 text-left landscape:mt-2.5"
+                data-entered={isContentEntered}
+                style={revealDelay(65)}
+              >
+                <p
+                  className="line-clamp-3 text-sm leading-relaxed"
+                  ref={descriptionRef}
+                  style={{ color: mutedColor }}
                 >
+                  {albumDescription}
+                </p>
+                {isDescriptionTruncated ? (
                   <button
-                    className={`flex w-full cursor-pointer items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${rowHoverClass}`}
-                    onClick={() => handleSelectTrack(track)}
+                    aria-label="查看完整专辑简介"
+                    className="absolute right-0 bottom-0 cursor-pointer border-0 py-0 pr-0 pl-8 text-sm leading-relaxed font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => setIsDescriptionModalOpen(true)}
                     style={{
+                      background: `linear-gradient(to right, transparent, ${album.theme.dominant} 42%)`,
+                      color: textColor,
                       outlineColor: textColor,
-                      backgroundColor: isCurrentTrack ? activeRowBg : undefined,
                     }}
                     type="button"
                   >
-                    <span
-                      className="flex w-6 shrink-0 items-center justify-center text-sm tabular-nums"
-                      style={{ color: isCurrentTrack ? textColor : mutedColor }}
+                    更多
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </header>
+
+          <div className="scroll-fade-y min-h-0 flex-1 landscape:overflow-y-auto landscape:pr-2">
+            {discRevealGroups.map((group, groupIdx) => (
+              <div className="track-disc-group" key={group.discNumber}>
+                {hasMultipleDiscs ? (
+                  <div
+                    className="album-reveal"
+                    data-entered={isContentEntered}
+                    style={revealDelay(
+                      trackRevealBaseMs +
+                        Math.min(group.labelIndex, maxStaggerIndex) * trackRevealStepMs
+                    )}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="track-divider track-divider-disc mx-2.5"
+                      style={{ borderTop: `1px solid ${dividerColor}` }}
+                    />
+                    <h2
+                      className="px-2.5 pt-5 pb-2.5 text-xs font-medium tracking-wider uppercase"
+                      style={{ color: mutedColor }}
                     >
-                      {isCurrentTrack ? (
-                        <span
-                          aria-label={isTrackPlaying ? '正在播放' : '已暂停'}
-                          className="inline-flex h-3.5 items-end gap-[2px]"
+                      Disc {group.discNumber}
+                    </h2>
+                  </div>
+                ) : null}
+                <ol className="m-0 list-none p-0">
+                  {group.tracks.map(({ track, revealIndex }, idx) => {
+                    const isCurrentTrack = isPlayingThisAlbum && player.trackId === track.id
+                    const isTrackPlaying = isCurrentTrack && player.isPlaying
+                    const showTopDivider = idx > 0 || !hasMultipleDiscs
+                    const showBottomDivider =
+                      groupIdx === discRevealGroups.length - 1 && idx === group.tracks.length - 1
+                    return (
+                      <li
+                        className="album-reveal track-row"
+                        data-active={isCurrentTrack || undefined}
+                        data-entered={isContentEntered}
+                        key={track.id}
+                        style={revealDelay(
+                          trackRevealBaseMs +
+                            Math.min(revealIndex, maxStaggerIndex) * trackRevealStepMs
+                        )}
+                      >
+                        {showTopDivider ? (
+                          <div
+                            aria-hidden="true"
+                            className={`track-divider track-divider-top ${idx === 0 ? 'mx-2.5' : 'mr-2.5 ml-12.5'}`}
+                            style={{ borderTop: `1px solid ${dividerColor}` }}
+                          />
+                        ) : null}
+                        <button
+                          className={`flex w-full cursor-pointer items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${rowHoverClass}`}
+                          onClick={() => handleSelectTrack(track)}
+                          style={{
+                            outlineColor: textColor,
+                            backgroundColor: isCurrentTrack ? activeRowBg : undefined,
+                          }}
+                          type="button"
                         >
                           <span
-                            className={`w-[2.5px] rounded-full bg-current ${
-                              isTrackPlaying ? 'now-playing-bar-1' : 'h-1.5 opacity-60'
-                            }`}
-                          />
+                            className="flex w-6 shrink-0 items-center justify-start text-sm tabular-nums"
+                            style={{ color: isCurrentTrack ? textColor : mutedColor }}
+                          >
+                            {isCurrentTrack ? (
+                              <span
+                                aria-label={isTrackPlaying ? '正在播放' : '已暂停'}
+                                className="inline-flex h-3.5 items-end gap-[2px]"
+                              >
+                                <span
+                                  className={`w-[2.5px] rounded-full bg-current ${
+                                    isTrackPlaying ? 'now-playing-bar-1' : 'h-1.5 opacity-60'
+                                  }`}
+                                />
+                                <span
+                                  className={`w-[2.5px] rounded-full bg-current ${
+                                    isTrackPlaying ? 'now-playing-bar-2' : 'h-2.5 opacity-60'
+                                  }`}
+                                />
+                                <span
+                                  className={`w-[2.5px] rounded-full bg-current ${
+                                    isTrackPlaying ? 'now-playing-bar-3' : 'h-1 opacity-60'
+                                  }`}
+                                />
+                              </span>
+                            ) : (
+                              String(track.trackNumber).padStart(2, '0')
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
+                            {track.title}
+                          </span>
                           <span
-                            className={`w-[2.5px] rounded-full bg-current ${
-                              isTrackPlaying ? 'now-playing-bar-2' : 'h-2.5 opacity-60'
-                            }`}
+                            className="shrink-0 text-sm tabular-nums"
+                            style={{ color: mutedColor }}
+                          >
+                            {formatTrackDuration(track.duration)}
+                          </span>
+                        </button>
+                        {showBottomDivider ? (
+                          <div
+                            aria-hidden="true"
+                            className="track-divider mx-2.5"
+                            style={{ borderTop: `1px solid ${dividerColor}` }}
                           />
-                          <span
-                            className={`w-[2.5px] rounded-full bg-current ${
-                              isTrackPlaying ? 'now-playing-bar-3' : 'h-1 opacity-60'
-                            }`}
-                          />
-                        </span>
-                      ) : (
-                        String(track.trackNumber).padStart(2, '0')
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
-                      {track.title}
-                    </span>
-                    <span className="shrink-0 text-sm tabular-nums" style={{ color: mutedColor }}>
-                      {formatTrackDuration(track.duration)}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+            ))}
+
+            <footer
+              className="album-reveal px-2.5 pt-4 pb-2 text-xs leading-relaxed tabular-nums"
+              data-entered={isContentEntered}
+              style={{ color: mutedColor, ...revealDelay(footerRevealDelayMs) }}
+            >
+              {formattedReleaseDate ? <p>{formattedReleaseDate}</p> : null}
+              <p>
+                {album.tracks.length} 首歌曲、{formattedTotalDuration}
+              </p>
+            </footer>
+          </div>
         </section>
       </div>
+      <Modal
+        onClose={() => setIsDescriptionModalOpen(false)}
+        open={isDescriptionModalOpen}
+        subtitle={albumModalSubtitle}
+        title={album.title}
+        titleClassName="font-album-title"
+      >
+        <div className="space-y-4">
+          {albumDescriptionParagraphs.map((paragraph, index) => (
+            <p className="whitespace-pre-line" key={`${album.slug}-desc-${index}`}>
+              {paragraph}
+            </p>
+          ))}
+        </div>
+      </Modal>
     </main>
   )
 }

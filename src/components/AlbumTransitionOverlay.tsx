@@ -37,7 +37,7 @@ function interpolatePose(start: Sleeve3DPose, end: Sleeve3DPose, t: number): Sle
   }
 }
 
-const TRANSITION_DURATION_MS = 480
+const DEFAULT_TRANSITION_DURATION_MS = 480
 
 export function AlbumTransitionOverlay() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -55,6 +55,7 @@ export function AlbumTransitionOverlay() {
   const hasEndPose = transition !== null && transition.endPose !== null
   const transitionDirection = transition?.direction ?? null
   const transitionSlug = transition?.album.slug ?? null
+  const transitionDurationMs = transition?.durationMs ?? DEFAULT_TRANSITION_DURATION_MS
   const progress =
     transitionId !== null && progressState.id === transitionId ? progressState.value : 0
 
@@ -73,7 +74,9 @@ export function AlbumTransitionOverlay() {
     const matchesTarget =
       transitionDirection === 'to-home'
         ? decodedPath === '/'
-        : decodedPath === `/album/${transitionSlug}`
+        : transitionDirection === 'to-player-match' || transitionDirection === 'to-player-exit'
+          ? decodedPath === '/player'
+          : decodedPath === `/album/${transitionSlug}`
     if (!matchesTarget) {
       cancelAlbumTransition()
     }
@@ -95,7 +98,7 @@ export function AlbumTransitionOverlay() {
 
     const tick = (now: number) => {
       const elapsed = now - startTime
-      const rawT = Math.min(1, elapsed / TRANSITION_DURATION_MS)
+      const rawT = Math.min(1, elapsed / transitionDurationMs)
       setProgressState({ id: transitionId, value: easeOutQuintic(rawT) })
 
       if (rawT < 1) {
@@ -109,7 +112,7 @@ export function AlbumTransitionOverlay() {
     return () => {
       window.cancelAnimationFrame(rafId)
     }
-  }, [hasEndPose, transitionId])
+  }, [hasEndPose, transitionDurationMs, transitionId])
 
   if (!transition) {
     return null
@@ -119,6 +122,7 @@ export function AlbumTransitionOverlay() {
     ? interpolatePose(transition.startPose, transition.endPose, progress)
     : transition.startPose
   const halfSize = pose.size / 2
+  const overlayOpacity = transition.fadeOut ? Math.max(0, 1 - progress * 1.15) : 1
 
   return (
     <div
@@ -127,6 +131,7 @@ export function AlbumTransitionOverlay() {
       style={{
         perspective: `${transition.perspective}px`,
         perspectiveOrigin: '50% 50%',
+        opacity: overlayOpacity,
       }}
     >
       <div

@@ -12,7 +12,7 @@ html,
 body {
   min-height: 100%;
   background-color: var(--shelf-bg);
-  transition: background-color 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 560ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -26,8 +26,8 @@ body {
   margin: 0;
   color: #141518;
   font-family:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang SC',
-    'Helvetica Neue', sans-serif;
+    'HONORSansCN', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    'PingFang SC', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -128,6 +128,12 @@ body {
   }
 }
 
+@property --marquee-left-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 @keyframes vinyl-marquee {
   0%,
   18% {
@@ -138,13 +144,245 @@ body {
   }
 }
 
+@keyframes vinyl-marquee-mask {
+  0%,
+  17% {
+    --marquee-left-fade: 0px;
+  }
+  20%,
+  96% {
+    --marquee-left-fade: 16px;
+  }
+  100% {
+    --marquee-left-fade: 0px;
+  }
+}
+
+.vinyl-marquee-mask {
+  animation: vinyl-marquee-mask var(--marquee-duration, 12s) linear infinite;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black var(--marquee-left-fade, 0px),
+    black calc(100% - 20px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black var(--marquee-left-fade, 0px),
+    black calc(100% - 20px),
+    transparent 100%
+  );
+}
+
 .vinyl-marquee-track {
   animation: vinyl-marquee var(--marquee-duration, 12s) linear infinite;
   will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .vinyl-marquee-mask,
   .vinyl-marquee-track {
     animation: none;
+  }
+}
+
+@keyframes lyric-line-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lyric-line-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.lyric-line-enter {
+  animation: lyric-line-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.lyric-line-exit {
+  animation: lyric-line-exit 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyric-line-enter,
+  .lyric-line-exit {
+    animation: none;
+  }
+}
+
+/* Album detail staggered entrance */
+.album-reveal {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition-property: opacity, transform;
+  transition-duration: 340ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.album-reveal[data-entered='false'] {
+  will-change: opacity, transform;
+}
+
+.album-reveal[data-entered='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Hide dividers adjacent to the active or hovered track row without layout shift */
+.track-divider {
+  transition: opacity 150ms ease;
+}
+
+.track-row[data-active='true'] > .track-divider,
+.track-row[data-active='true'] + .track-row > .track-divider-top,
+.track-disc-group:has(.track-row:last-child[data-active='true'])
+  + .track-disc-group
+  .track-divider-disc {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .track-row:has(> button:hover) > .track-divider,
+  .track-row:has(> button:hover) + .track-row > .track-divider-top,
+  .track-disc-group:has(.track-row:last-child > button:hover)
+    + .track-disc-group
+    .track-divider-disc {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}
+
+/* Native <dialog> modal transitions and scroll containment */
+dialog.app-modal {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.app-modal {
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
+dialog.app-modal[open] {
+  display: flex;
+}
+
+dialog.app-modal[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(0);
+
+    @starting-style {
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(0 0 0 / 0.56);
+
+    @starting-style {
+      background-color: rgb(0 0 0 / 0);
+    }
+  }
+}
+
+dialog.app-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.app-modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.app-modal,
+  dialog.app-modal::backdrop {
+    transition-duration: 100ms;
+  }
+}
+
+/* Vertical scrollability fade hints */
+@property --scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-reveal-fade-start {
+  to {
+    --scroll-fade-start: var(--scroll-fade-size);
+  }
+}
+
+@keyframes scroll-hide-fade-end {
+  from {
+    --scroll-fade-end: var(--scroll-fade-size);
+  }
+}
+
+.scroll-fade-y {
+  --scroll-fade-size: 2.5rem;
+  scroll-padding-block: var(--scroll-fade-size);
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-fade-y {
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--scroll-fade-start) no-repeat
+        no-clip,
+      linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--scroll-fade-end) no-repeat
+        no-clip;
+    animation:
+      scroll-reveal-fade-start linear both,
+      scroll-hide-fade-end linear both;
+    animation-timeline: scroll(self block);
+    animation-range:
+      0 var(--scroll-fade-size),
+      calc(100% - var(--scroll-fade-size)) 100%;
   }
 }
