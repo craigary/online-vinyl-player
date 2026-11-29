@@ -960,7 +960,7 @@ function NowPlayingPage() {
       {/* Subtle atmospheric vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
+        className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
         style={{
           background:
             'radial-gradient(ellipse 90% 80% at 30% 25%, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.22) 100%)',

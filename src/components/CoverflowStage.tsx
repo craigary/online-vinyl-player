@@ -899,15 +899,23 @@ export function CoverflowStage() {
       ref={stageRef}
       style={{
         touchAction: 'none',
-        background:
-          'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
       }}
     >
+      {/* Full-bleed shelf backdrop (overscans past 100lvh so iOS Safari's bottom toolbar shows no seam) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
+        style={{
+          background:
+            'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
+        }}
+      />
+
       {/* Subtle ambient tint from centered album */}
       {activeAlbum ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-colors duration-700"
+          className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32 transition-colors duration-700"
           style={{
             background: `radial-gradient(circle at ${
               orientation === 'landscape' ? '50% 50%' : '50% 44%'
@@ -919,14 +927,14 @@ export function CoverflowStage() {
       {/* Fine paper / photographic grain texture */}
       <div
         aria-hidden="true"
-        className="vinyl-grain-overlay pointer-events-none absolute inset-0"
+        className="vinyl-grain-overlay pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
       />
 
       {/* Returning detail or player backdrop dissolve */}
       {dissolveBackdropColor ? (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 z-10 transition-opacity motion-reduce:transition-none ${
+          className={`pointer-events-none fixed inset-x-0 -top-32 -bottom-32 z-10 transition-opacity motion-reduce:transition-none ${
             hasFromPlayerFade
               ? 'duration-480 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'duration-360 ease-out'

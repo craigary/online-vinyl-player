@@ -9,6 +9,8 @@ import { catalog } from '#/lib/catalog'
 import appCss from '../styles.css?url'
 
 const SITE_TITLE = `${catalog.artist.name} FM`
+const SITE_URL = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/+$/, '')
+const OG_IMAGE_URL = SITE_URL ? `${SITE_URL}/og.png` : '/og.png'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -20,6 +22,13 @@ export const Route = createRootRoute({
       },
       { name: 'theme-color', content: '#e4e5e9' },
       { title: SITE_TITLE },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: SITE_TITLE },
+      { property: 'og:title', content: SITE_TITLE },
+      { property: 'og:image', content: OG_IMAGE_URL },
+      { property: 'og:image:type', content: 'image/png' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
     ],
     links: [
       {

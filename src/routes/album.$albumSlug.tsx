@@ -50,17 +50,12 @@ export const Route = createFileRoute('/album/$albumSlug')({
       return { meta: [{ title: siteTitle }] }
     }
     const { album } = loaderData
-    const ogImage = getOptimizedCoverUrl(album.cover.ogKey, {
-      maxSize: 1200,
-      quality: 82,
-      format: 'jpeg',
-    })
+    const pageTitle = `${album.title} · ${siteTitle}`
     return {
       meta: [
-        { title: `${album.title} · ${siteTitle}` },
+        { title: pageTitle },
         { name: 'theme-color', content: album.theme.dominant },
-        { property: 'og:title', content: `${album.title} · ${siteTitle}` },
-        ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
+        { property: 'og:title', content: pageTitle },
       ],
     }
   },
