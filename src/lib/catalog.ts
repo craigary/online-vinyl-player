@@ -128,6 +128,101 @@ export function markCoverUrlLoaded(url: string | null): void {
   }
 }
 
+let coverPreloadStarted = false
+
+function loadImageUrl(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.decoding = 'async'
+    img.onload = () => {
+      markCoverUrlLoaded(url)
+      resolve(true)
+    }
+    img.onerror = () => resolve(false)
+    img.src = url
+  })
+}
+
+/**
+ * Warm the browser cache with all album covers in the background after initial
+ * paint, ordered outward from `centerIndex` with bounded concurrency so it
+ * never competes with above-the-fold priority covers.
+ */
+export function preloadAllAlbumCovers(centerIndex = 0): () => void {
+  if (typeof window === 'undefined' || coverPreloadStarted || !MEDIA_BASE_URL) {
+    return () => {}
+  }
+
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (connection?.saveData) {
+    return () => {}
+  }
+
+  let cancelled = false
+
+  const start = () => {
+    if (cancelled || coverPreloadStarted) {
+      return
+    }
+    coverPreloadStarted = true
+
+    const queue = albums
+      .map((album, index) => ({ album, dist: Math.abs(index - centerIndex), index }))
+      .sort((a, b) => a.dist - b.dist || a.index - b.index)
+      .map((item) => item.album)
+
+    let cursor = 0
+    const CONCURRENCY = 3
+
+    const worker = async () => {
+      while (cursor < queue.length) {
+        const album = queue[cursor++]
+        if (!album) {
+          continue
+        }
+
+        const optUrl = isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(album.cover.key)
+        const rawUrl = getMediaUrl(album.cover.key)
+
+        if (optUrl) {
+          if (isCoverUrlLoaded(optUrl)) {
+            continue
+          }
+          const ok = await loadImageUrl(optUrl)
+          if (ok) {
+            continue
+          }
+          if (rawUrl && rawUrl !== optUrl) {
+            markOptimizedCoverUnavailable()
+          }
+        }
+
+        if (rawUrl && !isCoverUrlLoaded(rawUrl)) {
+          await loadImageUrl(rawUrl)
+        }
+      }
+    }
+
+    for (let i = 0; i < Math.min(CONCURRENCY, queue.length); i++) {
+      void worker()
+    }
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(start, { timeout: 1500 })
+    return () => {
+      cancelled = true
+      window.cancelIdleCallback(id)
+    }
+  }
+
+  const timer = globalThis.setTimeout(start, 400)
+  return () => {
+    cancelled = true
+    globalThis.clearTimeout(timer)
+  }
+}
+
 export type ViewportOrientation = 'landscape' | 'portrait'
 
 interface ShelfReturnState {

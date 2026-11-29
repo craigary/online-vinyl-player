@@ -42,9 +42,7 @@ export function PlayerDock() {
   const canTogglePlay = Boolean(playingAlbum) || (isPlayer && Boolean(firstAlbum && firstTrack))
 
   const coverUrl = playingAlbum
-    ? ((isOptimizedCoverUnavailable()
-        ? null
-        : getOptimizedCoverUrl(playingAlbum.cover.key, { maxSize: 160 })) ??
+    ? ((isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(playingAlbum.cover.key)) ??
       getMediaUrl(playingAlbum.cover.key))
     : null
 

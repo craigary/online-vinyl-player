@@ -31,6 +31,7 @@ import {
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
   peekShelfReturnState,
+  preloadAllAlbumCovers,
   saveShelfBeforeAlbumOpen,
 } from '#/lib/catalog'
 import {
@@ -865,6 +866,10 @@ export function CoverflowStage() {
       return openAlbumAtIndexRef.current(index, { ignoreDragGuard: true })
     })
   }, [])
+
+  useEffect(() => {
+    return preloadAllAlbumCovers(initialShelfOffset)
+  }, [initialShelfOffset])
 
   useEffect(() => {
     if (!hasFromPlayerFade) {
