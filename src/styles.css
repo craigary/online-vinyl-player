@@ -243,6 +243,33 @@ body {
   transform: translate3d(0, 0, 0);
 }
 
+/* Portrait cover drop-in when arriving from /player */
+.album-cover-drop-in {
+  opacity: 0;
+  transform: perspective(1100px) translate3d(0, -68px, 0) scale(0.93) rotateX(10deg);
+  transform-origin: 50% 42%;
+  transition-property: opacity, transform;
+  transition-duration: 580ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.album-cover-drop-in[data-entered='false'] {
+  will-change: opacity, transform;
+}
+
+.album-cover-drop-in[data-entered='true'] {
+  opacity: 1;
+  transform: perspective(1100px) translate3d(0, 0, 0) scale(1) rotateX(0deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-cover-drop-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Hide dividers adjacent to the active or hovered track row without layout shift */
 .track-divider {
   transition: opacity 150ms ease;

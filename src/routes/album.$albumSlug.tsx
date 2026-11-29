@@ -82,7 +82,9 @@ function AlbumDetailPage() {
     const tr = getActiveAlbumTransition()
     return Boolean(tr && tr.direction === 'to-album' && tr.album.slug === album.slug)
   })
-  const [hasFromPlayerFade] = useState(() => !hasIncomingTransition && consumeExitingPlayer())
+  const [hasFromPlayerFade] = useState(() =>
+    Boolean(!hasIncomingTransition && consumeExitingPlayer())
+  )
   const [isCoverRevealed, setIsCoverRevealed] = useState(() => !hasIncomingTransition)
   const [isContentEntered, setIsContentEntered] = useState(
     () => !hasIncomingTransition && !hasFromPlayerFade
@@ -124,8 +126,11 @@ function AlbumDetailPage() {
     }
   }
   const hasMultipleDiscs = discGroups.length > 1
+  const revealBaseOffsetMs = hasFromPlayerFade ? 80 : 0
   const revealDelay = (delayMs: number) =>
-    hasIncomingTransition || hasFromPlayerFade ? { transitionDelay: `${delayMs}ms` } : undefined
+    hasIncomingTransition || hasFromPlayerFade
+      ? { transitionDelay: `${delayMs + revealBaseOffsetMs}ms` }
+      : undefined
   const trackRevealBaseMs = albumDescription ? 95 : 70
   const trackRevealStepMs = 26
   const maxStaggerIndex = 10
@@ -489,7 +494,11 @@ function AlbumDetailPage() {
         <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:w-[42%]">
           <button
             aria-label={`返回封面墙（${album.title}）`}
-            className={`group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)] ${hasFromPlayerFade ? 'album-reveal' : ''}`}
+            className={`group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)] ${
+              hasFromPlayerFade
+                ? 'album-cover-drop-in'
+                : 'transition-transform duration-200 ease-out'
+            }`}
             data-entered={hasFromPlayerFade ? isContentEntered : undefined}
             onClick={returnToCoverflow}
             ref={coverButtonRef}

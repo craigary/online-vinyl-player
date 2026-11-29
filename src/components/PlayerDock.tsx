@@ -147,7 +147,7 @@ export function PlayerDock() {
 
       <aside
         aria-label="导航与播放控制"
-        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col"
+        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border px-1.5 py-1 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col landscape:px-1 landscape:py-1.5"
         style={glassStyle}
       >
         {/* 1. Albums / Home */}

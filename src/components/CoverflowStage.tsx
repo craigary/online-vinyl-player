@@ -99,6 +99,8 @@ export function CoverflowStage() {
     history: [],
   })
 
+  const reducedMotion = useReducedMotion()
+
   const maxIndex = Math.max(0, albums.length - 1)
   const [returnBootstrap] = useState(() => peekShelfReturnState())
   const initialIndex = clamp(returnBootstrap.offset, 0, maxIndex)
@@ -107,15 +109,24 @@ export function CoverflowStage() {
     getActiveAlbumTransition()?.direction === 'to-home' &&
     getActiveAlbumTransition()?.album.slug === returnBootstrap.returningSlug
   )
-  const [hasFromPlayerFade] = useState(() => !hasIncomingHomeTransition && consumeExitingPlayer())
+  const [fromPlayerExit] = useState(() =>
+    hasIncomingHomeTransition ? null : consumeExitingPlayer()
+  )
+  const hasFromPlayerFade = fromPlayerExit !== null
   const [isStageEntered, setIsStageEntered] = useState(() => !hasFromPlayerFade)
   const initialReturningIndex = hasIncomingHomeTransition
     ? albums.findIndex((item) => item.slug === returnBootstrap.returningSlug)
     : -1
   const initialPartProgress = initialReturningIndex >= 0 ? 1 : 0
+  const initialShelfOffset =
+    hasFromPlayerFade && !reducedMotion && maxIndex > 0
+      ? initialIndex >= 1
+        ? initialIndex - 1.35
+        : Math.min(maxIndex, initialIndex + 1.35)
+      : initialIndex
 
   const physicsRef = useRef<PhysicsState>({
-    offset: initialIndex,
+    offset: initialShelfOffset,
     velocity: 0,
     target: initialIndex,
     isDragging: false,
@@ -129,8 +140,6 @@ export function CoverflowStage() {
     gyroBaseGamma: null,
     gyroAngle: null,
   })
-
-  const reducedMotion = useReducedMotion()
 
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(() =>
     hasClientHydrated && typeof window !== 'undefined'
@@ -158,10 +167,12 @@ export function CoverflowStage() {
   const partingIndexRef = useRef<number | null>(
     initialReturningIndex >= 0 ? initialReturningIndex : null
   )
-  const [returningBackdropOpacity, setReturningBackdropOpacity] = useState(
-    initialReturningIndex >= 0 ? 1 : 0
-  )
   const returningAlbum = initialReturningIndex >= 0 ? (albums[initialReturningIndex] ?? null) : null
+  const dissolveBackdropColor =
+    returningAlbum?.theme.dominant ?? fromPlayerExit?.backgroundColor ?? null
+  const [returningBackdropOpacity, setReturningBackdropOpacity] = useState(
+    dissolveBackdropColor ? 1 : 0
+  )
   const navigateTimerRef = useRef<number | null>(null)
 
   const stageTiltRef = useRef<HTMLDivElement>(null)
@@ -863,27 +874,30 @@ export function CoverflowStage() {
     const outerRaf = window.requestAnimationFrame(() => {
       innerRaf = window.requestAnimationFrame(() => {
         setIsStageEntered(true)
+        setReturningBackdropOpacity(0)
+        if (!reducedMotion) {
+          scheduleTick()
+        }
       })
     })
     return () => {
       window.cancelAnimationFrame(outerRaf)
       window.cancelAnimationFrame(innerRaf)
     }
-  }, [hasFromPlayerFade])
+  }, [hasFromPlayerFade, reducedMotion, scheduleTick])
 
   const activeAlbum = albums[activeIndex]
 
   return (
     <main
       aria-label={`${catalog.artist.name} 专辑黑胶封面墙`}
-      className="relative h-lvh w-full overflow-x-clip overscroll-none transition-opacity duration-550 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none landscape:overflow-hidden"
+      className="relative h-lvh w-full overflow-x-clip overscroll-none select-none landscape:overflow-hidden"
       onPointerCancel={handlePointerUpOrCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUpOrCancel}
       ref={stageRef}
       style={{
-        opacity: isStageEntered ? 1 : 0,
         touchAction: 'none',
         background:
           'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
@@ -908,13 +922,17 @@ export function CoverflowStage() {
         className="vinyl-grain-overlay pointer-events-none absolute inset-0"
       />
 
-      {/* Returning detail backdrop dissolve */}
-      {returningAlbum ? (
+      {/* Returning detail or player backdrop dissolve */}
+      {dissolveBackdropColor ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-360 ease-out"
+          className={`pointer-events-none absolute inset-0 z-10 transition-opacity motion-reduce:transition-none ${
+            hasFromPlayerFade
+              ? 'duration-480 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : 'duration-360 ease-out'
+          }`}
           style={{
-            backgroundColor: returningAlbum.theme.dominant,
+            backgroundColor: dissolveBackdropColor,
             opacity: returningBackdropOpacity,
           }}
         />
@@ -922,11 +940,16 @@ export function CoverflowStage() {
 
       {/* 3D Perspective Stage */}
       <div
-        className="relative flex h-dvh w-full items-center justify-center"
+        className={`relative flex h-dvh w-full items-center justify-center ${
+          hasFromPlayerFade
+            ? 'transition-[opacity,transform] duration-580 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+            : ''
+        }`}
         style={{
           perspective: `${perspective}px`,
           perspectiveOrigin: '50% 50%',
-          opacity: isViewportReady ? 1 : 0,
+          opacity: isViewportReady && isStageEntered ? 1 : 0,
+          transform: hasFromPlayerFade && !isStageEntered ? 'scale(0.94)' : undefined,
         }}
       >
         <div
@@ -940,7 +963,7 @@ export function CoverflowStage() {
           }}
         >
           {albums.map((album, index) => {
-            const initialDistance = index - initialIndex
+            const initialDistance = index - initialShelfOffset
             const isHovered = hoveredIndex === index
             const isParted = partingIndex !== null && index !== partingIndex
             const initialPartOffsetPx =

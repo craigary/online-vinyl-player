@@ -55,6 +55,7 @@ const SLIDE_SETTLE_MS = 420
 const MOUNT_SETTLE_MS = 560
 const PLAYER_MATCH_VINYL_MS = 610
 const PLAYER_SLIDE_IN_MS = 860
+const PORTRAIT_EXIT_MS = 220
 const EMPTY_DECK_BG = '#26282d'
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 const LANDSCAPE_STRIDE_MULTIPLIER = 1.5
@@ -114,8 +115,10 @@ function NowPlayingPage() {
   const [previewStep, setPreviewStep] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
   const [isSettling, setIsSettling] = useState(false)
+  const [isRouteExiting, setIsRouteExiting] = useState(false)
 
   const settleTimerRef = useRef<number | null>(null)
+  const exitTimerRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLElement>(null)
   const landscapeJacketRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
@@ -276,11 +279,17 @@ function NowPlayingPage() {
   )
   const isDeckSliding = isSwiping || isSettling
   const isTonearmEngaged =
-    !isEmptyDeck && !isMountingDisc && !isRouteEntering && isPlayingCurrent && !isDeckSliding
+    !isEmptyDeck &&
+    !isMountingDisc &&
+    !isRouteEntering &&
+    !isRouteExiting &&
+    isPlayingCurrent &&
+    !isDeckSliding
   const isDiscEngaged =
     !isEmptyDeck &&
     !isMountingDisc &&
     !isRouteEntering &&
+    !isRouteExiting &&
     (dragParkedOverride !== null ? !dragParkedOverride : isPlayingCurrent && !isDeckSliding)
   const duration =
     player.albumSlug === activeAlbum?.slug && player.duration > 0
@@ -294,7 +303,12 @@ function NowPlayingPage() {
       getMediaUrl(activeAlbum.cover.key))
     : null
 
+  const stageBg = activeAlbum ? activeAlbum.theme.dominant : EMPTY_DECK_BG
+
   const exitToHome = useCallback(() => {
+    if (exitTimerRef.current !== null) {
+      return
+    }
     cancelAlbumTransition()
     const jacketEl = landscapeJacketRef.current
     if (!reducedMotion && activeAlbum && jacketEl && typeof window !== 'undefined') {
@@ -336,14 +350,28 @@ function NowPlayingPage() {
       }
     }
 
-    if (!reducedMotion) {
-      markExitingPlayer()
+    if (activeAlbum) {
+      ensureShelfStateForDirectAlbumVisit(activeAlbum.slug)
     }
-    void navigate({ to: '/' })
-  }, [activeAlbum, coverUrl, navigate, reducedMotion])
+
+    if (reducedMotion || typeof window === 'undefined') {
+      void navigate({ to: '/' })
+      return
+    }
+
+    markExitingPlayer({
+      albumSlug: activeAlbum?.slug ?? null,
+      backgroundColor: stageBg,
+    })
+    setIsRouteExiting(true)
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = null
+      void navigate({ to: '/' })
+    }, PORTRAIT_EXIT_MS)
+  }, [activeAlbum, coverUrl, navigate, reducedMotion, stageBg])
 
   const exitToAlbum = useCallback(() => {
-    if (!activeAlbum) {
+    if (!activeAlbum || exitTimerRef.current !== null) {
       return
     }
     cancelAlbumTransition()
@@ -384,14 +412,27 @@ function NowPlayingPage() {
       }
     }
 
-    if (!reducedMotion) {
-      markExitingPlayer()
+    if (reducedMotion || typeof window === 'undefined') {
+      void navigate({
+        to: '/album/$albumSlug',
+        params: { albumSlug: activeAlbum.slug },
+      })
+      return
     }
-    void navigate({
-      to: '/album/$albumSlug',
-      params: { albumSlug: activeAlbum.slug },
+
+    markExitingPlayer({
+      albumSlug: activeAlbum.slug,
+      backgroundColor: stageBg,
     })
-  }, [activeAlbum, coverUrl, navigate, reducedMotion])
+    setIsRouteExiting(true)
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = null
+      void navigate({
+        to: '/album/$albumSlug',
+        params: { albumSlug: activeAlbum.slug },
+      })
+    }, PORTRAIT_EXIT_MS)
+  }, [activeAlbum, coverUrl, navigate, reducedMotion, stageBg])
 
   const exitToHomeRef = useRef(exitToHome)
   const exitToAlbumRef = useRef(exitToAlbum)
@@ -550,6 +591,10 @@ function NowPlayingPage() {
     const tiltState = tiltRef.current
     return () => {
       clearSettleTimer()
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current)
+        exitTimerRef.current = null
+      }
       if (tiltState.rafId !== 0) {
         window.cancelAnimationFrame(tiltState.rafId)
         tiltState.rafId = 0
@@ -649,7 +694,6 @@ function NowPlayingPage() {
     }
   }, [entered])
 
-  const stageBg = activeAlbum ? activeAlbum.theme.dominant : EMPTY_DECK_BG
   const isDarkTheme = activeAlbum ? activeAlbum.theme.isDark : true
 
   // Sync document background with active album theme (or charcoal default when deck is empty)
@@ -733,7 +777,7 @@ function NowPlayingPage() {
     if (event.button !== 0 && event.pointerType === 'mouse') {
       return
     }
-    if (isEmptyDeck || isMountingDisc || isRouteEntering || isSettling) {
+    if (isEmptyDeck || isMountingDisc || isRouteEntering || isRouteExiting || isSettling) {
       return
     }
     const stride = getSlideStride(event.currentTarget.clientWidth)
@@ -869,7 +913,12 @@ function NowPlayingPage() {
   const carouselSlots: Array<{ slot: -1 | 0 | 1; track: Track }> =
     !activeAlbum || !centerTrack
       ? []
-      : isMountingDisc || isRouteEntering || tracks.length <= 1 || !prevTrack || !nextTrack
+      : isMountingDisc ||
+          isRouteEntering ||
+          isRouteExiting ||
+          tracks.length <= 1 ||
+          !prevTrack ||
+          !nextTrack
         ? [{ slot: 0, track: centerTrack }]
         : [
             { slot: -1, track: prevTrack },
@@ -1070,8 +1119,10 @@ function NowPlayingPage() {
           {/* Layer 1 (z-10): Stationary recessed tonearm plinth */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ opacity: chromeEntered ? 1 : 0 }}
+            className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              isRouteExiting ? 'duration-200' : 'duration-700'
+            }`}
+            style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
           >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
               <div className="absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
@@ -1082,7 +1133,10 @@ function NowPlayingPage() {
 
           {/* Layer 1.5 (z-[12]): Bare matte white platter when empty (and while first disc slides in) */}
           {showEmptyPlatter ? (
-            <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center">
+            <div
+              className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none"
+              style={{ opacity: isRouteExiting ? 0 : 1 }}
+            >
               <div className={PORTRAIT_STAGE_BOX_CLASS}>
                 <div className="relative h-full w-full scale-[0.95]">
                   <VinylPlatter className="h-full w-full" />
@@ -1096,19 +1150,24 @@ function NowPlayingPage() {
             {activeAlbum
               ? carouselSlots.map(({ slot, track }) => {
                   const isCenterSlot = slot === 0
-                  const portraitTransform =
-                    mountPhase === 'entering'
+                  const portraitTransform = isRouteExiting
+                    ? 'translate3d(-44%, 0, 0) scale(0.95)'
+                    : mountPhase === 'entering'
                       ? 'translate3d(-135%, 0, 0)'
                       : isRouteSlideEntering
                         ? 'translate3d(-125%, 0, 0)'
                         : `translate3d(calc(${slot * PORTRAIT_STRIDE_MULTIPLIER * 100}% + ${slideOffsetX.toFixed(1)}px), 0, 0)`
+                  const portraitTransition = isRouteExiting
+                    ? `transform ${PORTRAIT_EXIT_MS}ms cubic-bezier(0.32, 0, 0.67, 0), opacity 190ms ease-in`
+                    : carouselTransition
                   return (
                     <div
                       className="absolute inset-0 flex items-center justify-center will-change-transform"
                       key={`${slot}-${track.id}`}
                       style={{
                         transform: portraitTransform,
-                        transition: carouselTransition,
+                        opacity: isRouteExiting ? 0 : 1,
+                        transition: portraitTransition,
                       }}
                     >
                       <div className={PORTRAIT_STAGE_BOX_CLASS}>
@@ -1137,8 +1196,10 @@ function NowPlayingPage() {
 
           {/* Layer 3 (z-20): Stationary interactive tonearm */}
           <div
-            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ opacity: chromeEntered ? 1 : 0 }}
+            className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              isRouteExiting ? 'duration-200' : 'duration-700'
+            }`}
+            style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
           >
             <div className={PORTRAIT_STAGE_BOX_CLASS}>
               <div className="pointer-events-none absolute -top-[4%] -right-[14%] h-[96%] w-[34%]">
@@ -1160,8 +1221,10 @@ function NowPlayingPage() {
 
       {/* Unified track/album title + reserved lyrics slot at consistent vertical position across mobile & desktop */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none landscape:px-10 landscape:pr-24"
-        style={{ opacity: chromeEntered ? 1 : 0 }}
+        className={`pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none landscape:px-10 landscape:pr-24 ${
+          isRouteExiting ? 'duration-200' : 'duration-700'
+        }`}
+        style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
       >
         <div className="mx-auto w-full max-w-lg landscape:max-w-none">
           {activeAlbum && centerTrack ? (

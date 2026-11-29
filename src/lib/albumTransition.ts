@@ -36,6 +36,11 @@ export interface AlbumTransitionState {
   onComplete: (() => void) | null
 }
 
+export interface ExitingPlayerPayload {
+  albumSlug: string | null
+  backgroundColor: string
+}
+
 let nextTransitionId = 1
 let activeTransition: AlbumTransitionState | null = null
 let albumOpenHandler: ((albumSlug: string) => boolean) | null = null
@@ -43,7 +48,7 @@ let albumReturnHandler: (() => void) | null = null
 let albumToPlayerHandler: ((playingAlbumSlug: string) => void) | null = null
 let playerExitToHomeHandler: (() => void) | null = null
 let playerExitToAlbumHandler: (() => void) | null = null
-let exitingPlayerFlag = false
+let exitingPlayerPayload: ExitingPlayerPayload | null = null
 const listeners = new Set<() => void>()
 
 export function registerAlbumOpenHandler(handler: (albumSlug: string) => boolean): () => void {
@@ -132,16 +137,17 @@ export function triggerPlayerExitToAlbum(): boolean {
   return true
 }
 
-export function markExitingPlayer(): void {
-  exitingPlayerFlag = true
+export function markExitingPlayer(payload: ExitingPlayerPayload): void {
+  exitingPlayerPayload = payload
 }
 
-export function consumeExitingPlayer(): boolean {
-  if (!exitingPlayerFlag) {
-    return false
+export function consumeExitingPlayer(): ExitingPlayerPayload | null {
+  if (!exitingPlayerPayload) {
+    return null
   }
-  exitingPlayerFlag = false
-  return true
+  const payload = exitingPlayerPayload
+  exitingPlayerPayload = null
+  return payload
 }
 
 function emitChange(): void {
