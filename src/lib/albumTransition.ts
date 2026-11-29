@@ -34,7 +34,25 @@ export interface AlbumTransitionState {
 
 let nextTransitionId = 1
 let activeTransition: AlbumTransitionState | null = null
+let albumReturnHandler: (() => void) | null = null
 const listeners = new Set<() => void>()
+
+export function registerAlbumReturnHandler(handler: () => void): () => void {
+  albumReturnHandler = handler
+  return () => {
+    if (albumReturnHandler === handler) {
+      albumReturnHandler = null
+    }
+  }
+}
+
+export function triggerAlbumReturn(): boolean {
+  if (!albumReturnHandler) {
+    return false
+  }
+  albumReturnHandler()
+  return true
+}
 
 function emitChange(): void {
   for (const listener of listeners) {

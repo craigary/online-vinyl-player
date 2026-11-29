@@ -3,6 +3,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
+import { PlayerDock } from '#/components/PlayerDock'
 
 import appCss from '../styles.css?url'
 
@@ -39,6 +40,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        <PlayerDock />
         <AlbumTransitionOverlay />
         <TanStackDevtools
           config={{

@@ -96,3 +96,55 @@ body {
     0 2px 8px rgba(0, 0, 0, 0.34),
     inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
+
+@keyframes now-playing-bounce {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 13px;
+  }
+}
+
+.now-playing-bar-1 {
+  animation: now-playing-bounce 780ms ease-in-out infinite;
+}
+
+.now-playing-bar-2 {
+  animation: now-playing-bounce 620ms ease-in-out 180ms infinite;
+}
+
+.now-playing-bar-3 {
+  animation: now-playing-bounce 860ms ease-in-out 340ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-playing-bar-1,
+  .now-playing-bar-2,
+  .now-playing-bar-3 {
+    animation: none;
+    height: 10px;
+  }
+}
+
+@keyframes vinyl-marquee {
+  0%,
+  18% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.vinyl-marquee-track {
+  animation: vinyl-marquee var(--marquee-duration, 12s) linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl-marquee-track {
+    animation: none;
+  }
+}

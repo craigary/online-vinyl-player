@@ -10,7 +10,14 @@ export interface AudioPlayerState {
   currentTime: number
   duration: number
   error: string | null
-  openPlayerRequestedSlug: string | null
+}
+
+export interface AudioPlayerMetaState {
+  albumSlug: string | null
+  trackId: string | null
+  isPlaying: boolean
+  isLoading: boolean
+  error: string | null
 }
 
 const initialState: AudioPlayerState = {
@@ -21,13 +28,146 @@ const initialState: AudioPlayerState = {
   currentTime: 0,
   duration: 0,
   error: null,
-  openPlayerRequestedSlug: null,
 }
 
+const initialMetaState: AudioPlayerMetaState = {
+  albumSlug: null,
+  trackId: null,
+  isPlaying: false,
+  isLoading: false,
+  error: null,
+}
+
+const STORAGE_KEY = 'vinyl-player-playback-v1'
+const PERSIST_INTERVAL_MS = 2000
+
 let state: AudioPlayerState = initialState
+let metaState: AudioPlayerMetaState = initialMetaState
 let audioEl: HTMLAudioElement | null = null
+let loadedAudioUrl: string | null = null
+let pendingSeekTime: number | null = null
 let mockTimerId: number | null = null
+let hasRestored = false
+let lifecycleBound = false
+let lastPersistedAt = 0
 const listeners = new Set<() => void>()
+const metaListeners = new Set<() => void>()
+
+interface PersistedPlayback {
+  albumSlug: string
+  trackId: string
+  currentTime: number
+}
+
+function persistPlayback(force = false): void {
+  if (typeof window === 'undefined' || !state.albumSlug || !state.trackId) {
+    return
+  }
+  const now = Date.now()
+  if (!force && now - lastPersistedAt < PERSIST_INTERVAL_MS) {
+    return
+  }
+  lastPersistedAt = now
+  const payload: PersistedPlayback = {
+    albumSlug: state.albumSlug,
+    trackId: state.trackId,
+    currentTime: Math.max(0, state.currentTime),
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+  } catch {
+    // Ignore quota / private-mode storage errors
+  }
+}
+
+function flushPersistedPlayback(): void {
+  persistPlayback(true)
+}
+
+function handleVisibilityChange(): void {
+  if (document.visibilityState === 'hidden') {
+    persistPlayback(true)
+  }
+}
+
+function bindPersistenceLifecycle(): void {
+  if (lifecycleBound || typeof window === 'undefined') {
+    return
+  }
+  lifecycleBound = true
+  window.addEventListener('pagehide', flushPersistedPlayback)
+  window.addEventListener('beforeunload', flushPersistedPlayback)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+}
+
+function restorePersistedPlayback(): void {
+  if (hasRestored || typeof window === 'undefined') {
+    return
+  }
+  hasRestored = true
+  bindPersistenceLifecycle()
+
+  // Don't overwrite if playback was already started before subscribe
+  if (state.albumSlug && state.trackId) {
+    return
+  }
+
+  let raw: string | null
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return
+  }
+  if (!raw) {
+    return
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedPlayback>
+    if (typeof parsed.albumSlug !== 'string' || typeof parsed.trackId !== 'string') {
+      return
+    }
+    const album = albumMap.get(parsed.albumSlug)
+    const track = album?.tracks.find((item) => item.id === parsed.trackId)
+    if (!album || !track) {
+      return
+    }
+    const rawTime =
+      typeof parsed.currentTime === 'number' && Number.isFinite(parsed.currentTime)
+        ? parsed.currentTime
+        : 0
+    const restoredTime = rawTime > 0 && rawTime < Math.max(0, track.duration - 1) ? rawTime : 0
+
+    pendingSeekTime = restoredTime > 0 ? restoredTime : null
+    updateMediaSession(album, track)
+    setState({
+      albumSlug: album.slug,
+      trackId: track.id,
+      isPlaying: false,
+      isLoading: false,
+      currentTime: restoredTime,
+      duration: track.duration,
+      error: null,
+    })
+  } catch {
+    // Ignore corrupted storage payload
+  }
+}
+
+function applyPendingSeek(el: HTMLAudioElement): void {
+  if (pendingSeekTime === null) {
+    return
+  }
+  const target = pendingSeekTime
+  const maxDuration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : state.duration
+  const clamped = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, target)) : Math.max(0, target)
+  try {
+    el.currentTime = clamped
+    pendingSeekTime = null
+  } catch {
+    // Wait for loadedmetadata if element is not seekable yet
+  }
+}
 
 function emit(): void {
   for (const listener of listeners) {
@@ -35,9 +175,32 @@ function emit(): void {
   }
 }
 
+function emitMeta(): void {
+  for (const listener of metaListeners) {
+    listener()
+  }
+}
+
 function setState(patch: Partial<AudioPlayerState>): void {
   state = { ...state, ...patch }
   emit()
+
+  if (
+    metaState.albumSlug !== state.albumSlug ||
+    metaState.trackId !== state.trackId ||
+    metaState.isPlaying !== state.isPlaying ||
+    metaState.isLoading !== state.isLoading ||
+    metaState.error !== state.error
+  ) {
+    metaState = {
+      albumSlug: state.albumSlug,
+      trackId: state.trackId,
+      isPlaying: state.isPlaying,
+      isLoading: state.isLoading,
+      error: state.error,
+    }
+    emitMeta()
+  }
 }
 
 function stopMockClock(): void {
@@ -61,6 +224,7 @@ function startMockClock(): void {
       playNextTrack()
     } else {
       setState({ currentTime: nextTime })
+      persistPlayback()
     }
   }, 250)
 }
@@ -76,25 +240,33 @@ function getAudioElement(): HTMLAudioElement | null {
       if (!audioEl) {
         return
       }
+      if (pendingSeekTime !== null) {
+        return
+      }
       setState({
         currentTime: audioEl.currentTime,
         duration: Number.isFinite(audioEl.duration) ? audioEl.duration : state.duration,
       })
+      persistPlayback()
     })
     audioEl.addEventListener('loadedmetadata', () => {
       if (!audioEl) {
         return
       }
+      applyPendingSeek(audioEl)
       setState({
+        currentTime: pendingSeekTime ?? audioEl.currentTime,
         duration: Number.isFinite(audioEl.duration) ? audioEl.duration : state.duration,
         isLoading: false,
       })
     })
     audioEl.addEventListener('playing', () => {
       setState({ isPlaying: true, isLoading: false, error: null })
+      persistPlayback(true)
     })
     audioEl.addEventListener('pause', () => {
       setState({ isPlaying: false })
+      persistPlayback(true)
     })
     audioEl.addEventListener('waiting', () => {
       setState({ isLoading: true })
@@ -131,6 +303,7 @@ function updateMediaSession(album: Album, track: Track): void {
 }
 
 export function subscribeAudioPlayer(listener: () => void): () => void {
+  restorePersistedPlayback()
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -141,23 +314,36 @@ export function getAudioPlayerSnapshot(): AudioPlayerState {
   return state
 }
 
+export function subscribeAudioPlayerMeta(listener: () => void): () => void {
+  restorePersistedPlayback()
+  metaListeners.add(listener)
+  return () => {
+    metaListeners.delete(listener)
+  }
+}
+
+export function getAudioPlayerMetaSnapshot(): AudioPlayerMetaState {
+  return metaState
+}
+
 export function useAudioPlayer(): AudioPlayerState {
   return useSyncExternalStore(subscribeAudioPlayer, getAudioPlayerSnapshot, () => initialState)
 }
 
-export function requestOpenPlayerOnAlbum(albumSlug: string): void {
-  setState({ openPlayerRequestedSlug: albumSlug })
-}
-
-export function consumeOpenPlayerRequest(albumSlug: string): boolean {
-  if (state.openPlayerRequestedSlug !== albumSlug) {
-    return false
-  }
-  state = { ...state, openPlayerRequestedSlug: null }
-  return true
+/**
+ * Subscribe only to track/playback metadata (excludes high-frequency `currentTime` updates)
+ * so components like PlayerDock and AlbumDetailPage do not re-render 4x/sec during playback.
+ */
+export function useAudioPlayerMeta(): AudioPlayerMetaState {
+  return useSyncExternalStore(
+    subscribeAudioPlayerMeta,
+    getAudioPlayerMetaSnapshot,
+    () => initialMetaState
+  )
 }
 
 export function playTrack(album: Album, track: Track): void {
+  bindPersistenceLifecycle()
   const audioUrl = getMediaUrl(track.audioKey)
   const isSameTrack = state.albumSlug === album.slug && state.trackId === track.id
 
@@ -165,6 +351,7 @@ export function playTrack(album: Album, track: Track): void {
 
   // Graceful preview mode when VITE_MEDIA_BASE_URL is not configured locally
   if (!audioUrl) {
+    pendingSeekTime = null
     setState({
       albumSlug: album.slug,
       trackId: track.id,
@@ -174,6 +361,7 @@ export function playTrack(album: Album, track: Track): void {
       duration: track.duration,
       error: null,
     })
+    persistPlayback(true)
     startMockClock()
     return
   }
@@ -184,20 +372,28 @@ export function playTrack(album: Album, track: Track): void {
     return
   }
 
-  if (!isSameTrack || el.src !== audioUrl) {
+  const nextTime = isSameTrack ? state.currentTime : 0
+  if (!isSameTrack || loadedAudioUrl !== audioUrl) {
+    loadedAudioUrl = audioUrl
     el.src = audioUrl
-    el.currentTime = 0
+    if (nextTime > 0) {
+      pendingSeekTime = nextTime
+    } else {
+      pendingSeekTime = null
+      el.currentTime = 0
+    }
   }
 
   setState({
     albumSlug: album.slug,
     trackId: track.id,
     isPlaying: true,
-    isLoading: !isSameTrack,
-    currentTime: isSameTrack ? el.currentTime : 0,
+    isLoading: !isSameTrack || el.readyState < 2,
+    currentTime: nextTime,
     duration: track.duration,
     error: null,
   })
+  persistPlayback(true)
 
   void el.play().catch(() => {
     setState({ isPlaying: false, isLoading: false })
@@ -205,6 +401,7 @@ export function playTrack(album: Album, track: Track): void {
 }
 
 export function togglePlayPause(forcePlay?: boolean): void {
+  bindPersistenceLifecycle()
   const targetPlay = forcePlay ?? !state.isPlaying
   const album = state.albumSlug ? albumMap.get(state.albumSlug) : null
   const track = album?.tracks.find((t) => t.id === state.trackId) ?? null
@@ -215,6 +412,7 @@ export function togglePlayPause(forcePlay?: boolean): void {
   const audioUrl = getMediaUrl(track.audioKey)
   if (!audioUrl) {
     setState({ isPlaying: targetPlay })
+    persistPlayback(true)
     if (targetPlay) {
       startMockClock()
     } else {
@@ -229,8 +427,12 @@ export function togglePlayPause(forcePlay?: boolean): void {
   }
 
   if (targetPlay) {
-    if (el.src !== audioUrl) {
+    if (loadedAudioUrl !== audioUrl) {
+      loadedAudioUrl = audioUrl
       el.src = audioUrl
+      pendingSeekTime = state.currentTime > 0 ? state.currentTime : null
+    } else if (pendingSeekTime !== null && el.readyState >= 1) {
+      applyPendingSeek(el)
     }
     setState({ isPlaying: true })
     void el.play().catch(() => {
@@ -239,6 +441,7 @@ export function togglePlayPause(forcePlay?: boolean): void {
   } else {
     el.pause()
     setState({ isPlaying: false })
+    persistPlayback(true)
   }
 }
 
@@ -280,8 +483,12 @@ export function playPrevTrack(): void {
 
 export function seekTo(seconds: number): void {
   const clamped = Math.max(0, Math.min(state.duration || 0, seconds))
-  if (audioEl && audioEl.src) {
+  if (audioEl && audioEl.src && audioEl.readyState >= 1) {
     audioEl.currentTime = clamped
+    pendingSeekTime = null
+  } else {
+    pendingSeekTime = clamped
   }
   setState({ currentTime: clamped })
+  persistPlayback(true)
 }

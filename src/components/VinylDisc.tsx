@@ -8,8 +8,9 @@ export interface VinylDiscProps {
   track: Track | null
   coverUrl: string | null
   isPlaying: boolean
-  /** 'paper' for landscape (classic printed label), 'cover' for portrait (circular album cover). */
+  /** 'cover' for circular album cover label, 'paper' for classic printed label fallback. */
   labelStyle: 'paper' | 'cover'
+  onTogglePlay?: () => void
   className?: string
 }
 
@@ -20,6 +21,7 @@ export const VinylDisc = memo(function VinylDisc({
   coverUrl,
   isPlaying,
   labelStyle,
+  onTogglePlay,
   className = '',
 }: VinylDiscProps) {
   const discColor = album.vinyl.discColor || '#141414'
@@ -27,15 +29,9 @@ export const VinylDisc = memo(function VinylDisc({
   const labelText = album.theme.isDark ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
   const labelMuted = album.theme.isDark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(18, 18, 22, 0.6)'
 
-  return (
-    <div
-      className={`relative aspect-square rounded-full select-none ${className}`}
-      style={{
-        boxShadow:
-          '0 24px 60px rgba(0, 0, 0, 0.34), 0 6px 18px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
-      }}
-    >
-      {/* Spinning vinyl grooves + center label */}
+  const innerContent = (
+    <>
+      {/* Spinning vinyl grooves + rotating groove sheen + center label */}
       <div
         className="vinyl-spin-layer relative h-full w-full overflow-hidden rounded-full"
         style={{
@@ -45,14 +41,33 @@ export const VinylDisc = memo(function VinylDisc({
             radial-gradient(circle at center, transparent 32%, rgba(255, 255, 255, 0.04) 32.5%, transparent 33.2%),
             repeating-radial-gradient(
               circle at center,
-              rgba(255, 255, 255, 0.045) 0px,
-              rgba(255, 255, 255, 0.045) 1px,
+              rgba(255, 255, 255, 0.048) 0px,
+              rgba(255, 255, 255, 0.048) 1px,
               transparent 1px,
               transparent 3.5px
             )
           `,
         }}
       >
+        {/* Rotating conical groove sheen so rotation is unmistakably alive on dark black vinyl */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-full"
+          style={{
+            background: `conic-gradient(
+              from 18deg,
+              rgba(255, 255, 255, 0) 0deg,
+              rgba(255, 255, 255, 0.14) 24deg,
+              rgba(255, 255, 255, 0.03) 56deg,
+              rgba(255, 255, 255, 0) 128deg,
+              rgba(255, 255, 255, 0.12) 198deg,
+              rgba(255, 255, 255, 0.02) 236deg,
+              rgba(255, 255, 255, 0) 360deg
+            )`,
+            mixBlendMode: 'screen',
+          }}
+        />
+
         {/* Subtle outer bevel & lead-in ring */}
         <div
           aria-hidden="true"
@@ -127,24 +142,51 @@ export const VinylDisc = memo(function VinylDisc({
         />
       </div>
 
-      {/* Stationary conical specular light sheen (doesn't rotate with disc) */}
+      {/* Soft stationary ambient light sheen for 3D depth */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-full"
         style={{
           background: `conic-gradient(
-            from 25deg,
+            from 32deg,
             rgba(255, 255, 255, 0) 0deg,
-            rgba(255, 255, 255, 0.16) 28deg,
-            rgba(255, 255, 255, 0.03) 62deg,
-            rgba(255, 255, 255, 0) 125deg,
-            rgba(255, 255, 255, 0.13) 202deg,
-            rgba(255, 255, 255, 0.02) 242deg,
-            rgba(255, 255, 255, 0) 360deg
+            rgba(255, 255, 255, 0.07) 30deg,
+            rgba(255, 255, 255, 0) 75deg,
+            rgba(255, 255, 255, 0) 190deg,
+            rgba(255, 255, 255, 0.05) 220deg,
+            rgba(255, 255, 255, 0) 270deg
           )`,
           mixBlendMode: 'screen',
         }}
       />
+    </>
+  )
+
+  const containerStyle = {
+    boxShadow:
+      '0 24px 60px rgba(0, 0, 0, 0.34), 0 6px 18px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+  }
+
+  if (onTogglePlay) {
+    return (
+      <button
+        aria-label={isPlaying ? '暂停黑胶播放' : '点击黑胶开始播放'}
+        className={`relative block aspect-square cursor-pointer rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/80 ${className}`}
+        onClick={onTogglePlay}
+        style={containerStyle}
+        type="button"
+      >
+        {innerContent}
+      </button>
+    )
+  }
+
+  return (
+    <div
+      className={`relative aspect-square rounded-full select-none ${className}`}
+      style={containerStyle}
+    >
+      {innerContent}
     </div>
   )
 })

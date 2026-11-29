@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 
 import {
   getMediaUrl,
@@ -9,6 +9,18 @@ import {
   markOptimizedCoverUnavailable,
   type Album,
 } from '#/lib/catalog'
+
+export interface VinylSleeveFrameUpdate {
+  distance: number
+  tiltX: number
+  tiltY: number
+  opacity: number
+  isHovered: boolean
+}
+
+export interface VinylSleeveBoxHandle {
+  updateFrame: (frame: VinylSleeveFrameUpdate) => void
+}
 
 export interface VinylSleeveBoxProps {
   album: Album
@@ -28,27 +40,27 @@ export interface VinylSleeveBoxProps {
   shadeStrength?: number
   shadowStrength?: number
   shadowRotateZ?: number
+  imperativeRef?: Ref<VinylSleeveBoxHandle>
   onSelect?: () => void
 }
 
 export interface VinylSleeveProps {
   album: Album
   artistName: string
+  index: number
   size: number
   depth: number
   orientation: 'landscape' | 'portrait'
-  /** Continuous signed distance from center (`index - offset`). */
-  distance: number
-  /** Tilt contribution from pointer / gyroscope in [-1, 1]. */
-  tiltX: number
-  tiltY: number
+  /** Initial signed distance from center used for SSR / first paint. */
+  initialDistance: number
   isHovered: boolean
   isParted: boolean
-  /** Continuous parting progress in [0, 1] driven by rAF so Safari never flattens 3D. */
-  partProgress: number
+  /** Initial parting progress used for SSR / first paint. */
+  initialPartProgress: number
   isHiddenForTransition: boolean
   isPriorityImage: boolean
-  onSelect: () => void
+  onSelectIndex: (index: number) => void
+  imperativeRef?: Ref<VinylSleeveBoxHandle>
 }
 
 function getSpineTextColor(isDark: boolean): string {
@@ -75,8 +87,19 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   shadeStrength = 1,
   shadowStrength = 0,
   shadowRotateZ = 0,
+  imperativeRef,
 }: VinylSleeveBoxProps) {
   const imgRef = useRef<HTMLImageElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const frontRef = useRef<HTMLDivElement>(null)
+  const shadeRef = useRef<HTMLDivElement>(null)
+  const glossRef = useRef<HTMLDivElement>(null)
+  const backRef = useRef<HTMLDivElement>(null)
+  const hitAreaRef = useRef<HTMLDivElement>(null)
+  const spineARef = useRef<HTMLDivElement>(null)
+  const spineBRef = useRef<HTMLDivElement>(null)
+  const edgeARef = useRef<HTMLDivElement>(null)
+  const edgeBRef = useRef<HTMLDivElement>(null)
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -211,9 +234,106 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       ? `, ${shadowOffsetX}px ${shadowOffsetY}px 60px rgba(0, 0, 0, ${(0.28 * shadowStrength).toFixed(3)})`
       : ''
 
+  useImperativeHandle(
+    imperativeRef,
+    () => ({
+      updateFrame(frame) {
+        const nextAbsDist = Math.abs(frame.distance)
+        const nextFaceShadeOpacity =
+          Math.min(0.28, Math.max(0.03, (1 - Math.min(nextAbsDist, 4) / 4) * 0.22)) * shadeStrength
+        const nextEdgeBlur =
+          nextAbsDist > 2.85 ? Math.min(5.5, (nextAbsDist - 2.85) * 2.1) * shadeStrength : 0
+        const nextFaceBlurFilter = nextEdgeBlur > 0.15 ? `blur(${nextEdgeBlur.toFixed(2)}px)` : ''
+        const nextGlossAngle =
+          orientation === 'landscape'
+            ? 114 + frame.tiltX * 10 + frame.distance * 5
+            : 148 + frame.tiltY * 10 + frame.distance * 5
+        const nextGlossPos = 48 + (orientation === 'landscape' ? frame.tiltX : frame.tiltY) * 10
+        const opacityStr = String(frame.opacity)
+        const visibilityStr = frame.opacity <= 0.002 ? 'hidden' : ''
+
+        if (boxRef.current) {
+          boxRef.current.style.transform = frame.isHovered
+            ? orientation === 'landscape'
+              ? 'translate3d(0, -10px, 0)'
+              : `translate3d(0, ${frame.distance <= 0 ? -14 : 14}px, 0)`
+            : 'translate3d(0, 0, 0)'
+        }
+
+        if (frontRef.current) {
+          frontRef.current.style.filter = nextFaceBlurFilter
+          frontRef.current.style.opacity = opacityStr
+          frontRef.current.style.visibility = visibilityStr
+        }
+
+        if (shadeRef.current) {
+          if (nextFaceShadeOpacity > 0.002) {
+            shadeRef.current.style.display = ''
+            shadeRef.current.style.backgroundColor = `rgba(10, 12, 16, ${nextFaceShadeOpacity.toFixed(3)})`
+          } else {
+            shadeRef.current.style.display = 'none'
+          }
+        }
+
+        if (glossRef.current) {
+          glossRef.current.style.background = `linear-gradient(${nextGlossAngle.toFixed(1)}deg, transparent ${
+            nextGlossPos - 24
+          }%, rgba(255,255,255,0.24) ${nextGlossPos}%, rgba(255,255,255,0.06) ${
+            nextGlossPos + 12
+          }%, transparent ${nextGlossPos + 28}%)`
+        }
+
+        if (backRef.current) {
+          backRef.current.style.filter = nextFaceBlurFilter
+            ? `${nextFaceBlurFilter} brightness(0.76)`
+            : 'brightness(0.76)'
+          backRef.current.style.opacity = opacityStr
+          backRef.current.style.visibility = visibilityStr
+        }
+
+        if (hitAreaRef.current) {
+          if (nextAbsDist < 0.35) {
+            hitAreaRef.current.style.display = ''
+            hitAreaRef.current.style.visibility = visibilityStr
+            hitAreaRef.current.style.transform =
+              orientation === 'landscape'
+                ? `translateX(${frame.distance <= 0 ? -halfSize : halfSize}px) rotateY(${frame.distance <= 0 ? -90 : 90}deg) translateZ(1px)`
+                : `translateY(${frame.distance <= 0 ? -halfSize : halfSize}px) rotateX(${frame.distance <= 0 ? 90 : -90}deg) translateZ(1px)`
+          } else {
+            hitAreaRef.current.style.display = 'none'
+          }
+        }
+
+        if (spineARef.current) {
+          spineARef.current.style.filter = nextFaceBlurFilter
+          spineARef.current.style.opacity = opacityStr
+          spineARef.current.style.visibility = visibilityStr
+        }
+
+        if (spineBRef.current) {
+          spineBRef.current.style.filter = nextFaceBlurFilter
+          spineBRef.current.style.opacity = opacityStr
+          spineBRef.current.style.visibility = visibilityStr
+        }
+
+        if (edgeARef.current) {
+          edgeARef.current.style.opacity = opacityStr
+          edgeARef.current.style.visibility = visibilityStr
+        }
+
+        if (edgeBRef.current) {
+          edgeBRef.current.style.opacity = opacityStr
+          edgeBRef.current.style.visibility = visibilityStr
+        }
+      },
+    }),
+    [halfSize, orientation, shadeStrength]
+  )
+
   return (
     <div
       className="relative h-full w-full"
+      ref={boxRef}
       style={{
         transformStyle: 'preserve-3d',
         // Landscape lifts upward out of the horizontal crate; portrait pulls outward toward the viewer along the sleeve plane
@@ -228,6 +348,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       {/* Front album cover */}
       <div
         className="absolute inset-0 overflow-hidden"
+        ref={frontRef}
         style={{
           transform: `translateZ(${halfDepth}px)`,
           backfaceVisibility: 'hidden',
@@ -282,21 +403,22 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
         </div>
 
         {/* Directional cardboard shading */}
-        {faceShadeOpacity > 0.002 ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundColor: `rgba(10, 12, 16, ${faceShadeOpacity.toFixed(3)})`,
-            }}
-          />
-        ) : null}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          ref={shadeRef}
+          style={{
+            display: faceShadeOpacity > 0.002 ? undefined : 'none',
+            backgroundColor: `rgba(10, 12, 16, ${faceShadeOpacity.toFixed(3)})`,
+          }}
+        />
 
         {/* Plastic sleeve diagonal specular sheen */}
         {shadeStrength > 0.01 ? (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 mix-blend-screen"
+            ref={glossRef}
             style={{
               opacity: shadeStrength,
               background: `linear-gradient(${glossAngle.toFixed(1)}deg, transparent ${
@@ -326,6 +448,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
+        ref={backRef}
         style={{
           transform: `rotateY(180deg) translateZ(${halfDepth}px)`,
           backfaceVisibility: 'hidden',
@@ -351,26 +474,27 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       {orientation === 'landscape' ? (
         <>
           {/* Generous invisible hit area over the centered spine so clicking/tapping is effortless */}
-          {absDist < 0.35 ? (
-            <div
-              aria-hidden="true"
-              className="absolute top-0 left-1/2"
-              style={{
-                width: Math.max(depth, 44),
-                height: size,
-                marginLeft: -Math.max(depth, 44) / 2,
-                transform: `translateX(${distance <= 0 ? -halfSize : halfSize}px) rotateY(${distance <= 0 ? -90 : 90}deg) translateZ(1px)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                visibility: faceVisibility,
-              }}
-            />
-          ) : null}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 left-1/2"
+            ref={hitAreaRef}
+            style={{
+              display: absDist < 0.35 ? undefined : 'none',
+              width: Math.max(depth, 44),
+              height: size,
+              marginLeft: -Math.max(depth, 44) / 2,
+              transform: `translateX(${distance <= 0 ? -halfSize : halfSize}px) rotateY(${distance <= 0 ? -90 : 90}deg) translateZ(1px)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              visibility: faceVisibility,
+            }}
+          />
 
           {/* Left spine (visible for sleeves on the left of center) */}
           <div
             aria-hidden="true"
             className="absolute top-0 left-1/2 overflow-hidden"
+            ref={spineARef}
             style={{
               width: depth,
               height: size,
@@ -402,6 +526,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="absolute top-0 left-1/2 overflow-hidden"
+            ref={spineBRef}
             style={{
               width: depth,
               height: size,
@@ -433,6 +558,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-0"
+            ref={edgeARef}
             style={{
               width: size,
               height: depth,
@@ -449,6 +575,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-0"
+            ref={edgeBRef}
             style={{
               width: size,
               height: depth,
@@ -466,26 +593,27 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
       ) : (
         <>
           {/* Generous invisible hit area over the centered portrait spine */}
-          {absDist < 0.35 ? (
-            <div
-              aria-hidden="true"
-              className="absolute top-1/2 left-0"
-              style={{
-                width: size,
-                height: Math.max(depth, 44),
-                marginTop: -Math.max(depth, 44) / 2,
-                transform: `translateY(${distance <= 0 ? -halfSize : halfSize}px) rotateX(${distance <= 0 ? 90 : -90}deg) translateZ(1px)`,
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-                visibility: faceVisibility,
-              }}
-            />
-          ) : null}
+          <div
+            aria-hidden="true"
+            className="absolute top-1/2 left-0"
+            ref={hitAreaRef}
+            style={{
+              display: absDist < 0.35 ? undefined : 'none',
+              width: size,
+              height: Math.max(depth, 44),
+              marginTop: -Math.max(depth, 44) / 2,
+              transform: `translateY(${distance <= 0 ? -halfSize : halfSize}px) rotateX(${distance <= 0 ? 90 : -90}deg) translateZ(1px)`,
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              visibility: faceVisibility,
+            }}
+          />
 
           {/* Top spine (visible for sleeves above center in portrait) */}
           <div
             aria-hidden="true"
             className="absolute top-1/2 left-0 overflow-hidden"
+            ref={spineARef}
             style={{
               width: size,
               height: depth,
@@ -508,6 +636,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="absolute top-1/2 left-0 overflow-hidden"
+            ref={spineBRef}
             style={{
               width: size,
               height: depth,
@@ -530,6 +659,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-1/2"
+            ref={edgeARef}
             style={{
               width: depth,
               height: size,
@@ -546,6 +676,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-1/2"
+            ref={edgeBRef}
             style={{
               width: depth,
               height: size,
@@ -568,26 +699,30 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
 export const VinylSleeve = memo(function VinylSleeve({
   album,
   artistName,
+  index,
   size,
   depth,
   orientation,
-  distance,
-  tiltX,
-  tiltY,
+  initialDistance,
   isHovered,
   isParted,
-  partProgress,
+  initialPartProgress,
   isHiddenForTransition,
   isPriorityImage,
-  onSelect,
+  onSelectIndex,
+  imperativeRef,
 }: VinylSleeveProps) {
-  const partedOpacity = isHiddenForTransition ? 0 : isParted ? Math.max(0, 1 - partProgress) : 1
+  const partedOpacity = isHiddenForTransition
+    ? 0
+    : isParted
+      ? Math.max(0, 1 - initialPartProgress)
+      : 1
 
   return (
     <button
       aria-label={`${album.title} (${album.releaseDate})`}
       className="group relative block cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-neutral-900"
-      onClick={onSelect}
+      onClick={() => onSelectIndex(index)}
       style={{
         width: size,
         height: size,
@@ -601,14 +736,15 @@ export const VinylSleeve = memo(function VinylSleeve({
         album={album}
         artistName={artistName}
         depth={depth}
-        distance={distance}
+        distance={initialDistance}
+        imperativeRef={imperativeRef}
         isHovered={isHovered}
         isPriorityImage={isPriorityImage}
         opacity={partedOpacity}
         orientation={orientation}
         size={size}
-        tiltX={tiltX}
-        tiltY={tiltY}
+        tiltX={0}
+        tiltY={0}
       />
     </button>
   )

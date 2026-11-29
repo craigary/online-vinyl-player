@@ -1688,7 +1688,7 @@
       "theme": {
         "dominant": "#888c8d",
         "accent": "#1d201f",
-        "isDark": false
+        "isDark": true
       },
       "vinyl": {
         "variant": "classic-black",

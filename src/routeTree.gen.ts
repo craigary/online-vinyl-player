@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PlayerRouteImport } from './routes/player'
 import { Route as AlbumAlbumSlugRouteImport } from './routes/album.$albumSlug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayerRoute = PlayerRouteImport.update({
+  id: '/player',
+  path: '/player',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlbumAlbumSlugRoute = AlbumAlbumSlugRouteImport.update({
@@ -25,27 +31,31 @@ const AlbumAlbumSlugRoute = AlbumAlbumSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/album/$albumSlug'
+  fullPaths: '/' | '/player' | '/album/$albumSlug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/album/$albumSlug'
-  id: '__root__' | '/' | '/album/$albumSlug'
+  to: '/' | '/player' | '/album/$albumSlug'
+  id: '__root__' | '/' | '/player' | '/album/$albumSlug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PlayerRoute: typeof PlayerRoute
   AlbumAlbumSlugRoute: typeof AlbumAlbumSlugRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/player': {
+      id: '/player'
+      path: '/player'
+      fullPath: '/player'
+      preLoaderRoute: typeof PlayerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/album/$albumSlug': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PlayerRoute: PlayerRoute,
   AlbumAlbumSlugRoute: AlbumAlbumSlugRoute,
 }
 export const routeTree = rootRouteImport

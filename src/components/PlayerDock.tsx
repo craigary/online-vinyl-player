@@ -1,6 +1,7 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 
-import { requestOpenPlayerOnAlbum, togglePlayPause, useAudioPlayer } from '#/lib/audioPlayer'
+import { cancelAlbumTransition, triggerAlbumReturn } from '#/lib/albumTransition'
+import { togglePlayPause, useAudioPlayerMeta } from '#/lib/audioPlayer'
 import {
   albumMap,
   getMediaUrl,
@@ -8,31 +9,19 @@ import {
   isOptimizedCoverUnavailable,
 } from '#/lib/catalog'
 
-export interface PlayerDockProps {
-  /** Which surface is currently active. */
-  surface: 'shelf' | 'detail' | 'player'
-  /** Optional handler when clicking the shelf icon (e.g. album detail's 3D return). */
-  onGoShelf?: () => void
-  /** Optional handler to toggle between album tracklist and vinyl turntable. */
-  onTogglePlayerView?: () => void
-  /** Theme polarity for glass contrast. */
-  isDarkSurface?: boolean
-}
-
-export function PlayerDock({
-  surface,
-  onGoShelf,
-  onTogglePlayerView,
-  isDarkSurface = false,
-}: PlayerDockProps) {
+export function PlayerDock() {
   const navigate = useNavigate()
-  const player = useAudioPlayer()
-  const playingAlbum = player.albumSlug ? (albumMap.get(player.albumSlug) ?? null) : null
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const player = useAudioPlayerMeta()
 
-  // On the 3D shelf, only show the floating mini-dock once something has been played
-  if (surface === 'shelf' && !playingAlbum) {
-    return null
-  }
+  const playingAlbum = player.albumSlug ? (albumMap.get(player.albumSlug) ?? null) : null
+  const isHome = pathname === '/'
+  const isPlayer = pathname === '/player'
+  const albumRouteMatch = pathname.startsWith('/album/') ? pathname.slice('/album/'.length) : null
+  const viewedAlbum = albumRouteMatch ? (albumMap.get(albumRouteMatch) ?? null) : null
+
+  const activeThemeAlbum = isPlayer ? playingAlbum : viewedAlbum
+  const isDarkSurface = Boolean(activeThemeAlbum?.theme.isDark)
 
   const coverUrl = playingAlbum
     ? ((isOptimizedCoverUnavailable()
@@ -49,114 +38,82 @@ export function PlayerDock({
         boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
       }
     : {
-        background: 'rgba(255, 255, 255, 0.54)',
-        borderColor: 'rgba(255, 255, 255, 0.72)',
+        background: 'rgba(255, 255, 255, 0.56)',
+        borderColor: 'rgba(255, 255, 255, 0.74)',
         color: 'rgba(18, 18, 22, 0.9)',
         boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
       }
 
-  const activePillBg = isDarkSurface ? 'rgba(255, 255, 255, 0.18)' : 'rgba(18, 18, 22, 0.09)'
+  const activePillBg = isDarkSurface ? 'rgba(255, 255, 255, 0.2)' : 'rgba(18, 18, 22, 0.09)'
+  const middleGroupStyle = isDarkSurface
+    ? {
+        backgroundColor: isPlayer ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.11)',
+        boxShadow: isPlayer
+          ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.28)'
+          : 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+      }
+    : {
+        backgroundColor: isPlayer ? 'rgba(18, 18, 22, 0.12)' : 'rgba(18, 18, 22, 0.06)',
+        boxShadow: isPlayer
+          ? 'inset 0 0 0 1px rgba(18, 18, 22, 0.14)'
+          : 'inset 0 0 0 1px rgba(18, 18, 22, 0.07)',
+      }
+  const isViewingPlayingAlbum = Boolean(playingAlbum) && albumRouteMatch === playingAlbum?.slug
 
-  const handleGoShelf = () => {
-    if (onGoShelf) {
-      onGoShelf()
-    } else {
-      void navigate({ to: '/' })
-    }
-  }
-
-  const handleOpenPlayingAlbum = () => {
-    if (surface === 'detail' && onTogglePlayerView) {
-      onTogglePlayerView()
+  const handleGoHome = () => {
+    if (isHome) {
       return
     }
-    if (playingAlbum) {
-      requestOpenPlayerOnAlbum(playingAlbum.slug)
-      void navigate({
-        to: '/album/$albumSlug',
-        params: { albumSlug: playingAlbum.slug },
-      })
+    if (viewedAlbum && triggerAlbumReturn()) {
+      return
     }
+    cancelAlbumTransition()
+    void navigate({ to: '/' })
   }
 
-  // On shelf: compact floating pill in bottom-right (landscape) / bottom-center (portrait)
-  if (surface === 'shelf' && playingAlbum) {
-    const activeTrack = playingAlbum.tracks.find((t) => t.id === player.trackId)
-    return (
-      <div
-        className="fixed right-5 bottom-[max(20px,env(safe-area-inset-bottom))] z-30 flex items-center gap-2.5 rounded-full border p-1.5 pr-3 backdrop-blur-xl"
-        style={glassStyle}
-      >
-        <button
-          aria-label={`打开正在播放的《${playingAlbum.title}》`}
-          className="flex cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left text-inherit"
-          onClick={handleOpenPlayingAlbum}
-          type="button"
-        >
-          <span
-            className="vinyl-spin-layer relative block h-9 w-9 shrink-0 overflow-hidden rounded-full shadow-sm"
-            style={{
-              animationPlayState: player.isPlaying ? 'running' : 'paused',
-              backgroundColor: playingAlbum.theme.dominant,
-            }}
-          >
-            {coverUrl ? (
-              <img
-                alt={playingAlbum.title}
-                className="h-full w-full object-cover"
-                draggable={false}
-                src={coverUrl}
-              />
-            ) : null}
-          </span>
-          <span className="max-w-36 min-w-0">
-            <span className="block truncate text-xs font-semibold">
-              {activeTrack?.title ?? playingAlbum.title}
-            </span>
-            <span className="block truncate text-[11px] opacity-65">{playingAlbum.title}</span>
-          </span>
-        </button>
-
-        <button
-          aria-label={player.isPlaying ? '暂停' : '播放'}
-          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-transform active:scale-95"
-          onClick={() => togglePlayPause()}
-          style={{ backgroundColor: activePillBg }}
-          type="button"
-        >
-          {player.isPlaying ? (
-            <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 16 16">
-              <rect height="11" rx="1.2" width="3.5" x="3" y="2.5" />
-              <rect height="11" rx="1.2" width="3.5" x="9.5" y="2.5" />
-            </svg>
-          ) : (
-            <svg
-              className="h-3.5 w-3.5 translate-x-[0.5px]"
-              fill="currentColor"
-              viewBox="0 0 16 16"
-            >
-              <path d="M4 2.75a.75.75 0 0 1 1.14-.64l8.5 5.25a.75.75 0 0 1 0 1.28l-8.5 5.25A.75.75 0 0 1 4 13.25V2.75Z" />
-            </svg>
-          )}
-        </button>
-      </div>
-    )
+  const handleGoPlayer = () => {
+    if (isPlayer || !playingAlbum) {
+      return
+    }
+    cancelAlbumTransition()
+    void navigate({ to: '/player' })
   }
 
-  // On album detail / player: landscape right-side vertical Liquid Glass capsule (MD Vinyl style)
+  const handleTogglePlay = () => {
+    if (!playingAlbum) {
+      return
+    }
+    togglePlayPause()
+  }
+
+  const handleGoPlayingAlbum = () => {
+    if (!playingAlbum || isViewingPlayingAlbum) {
+      return
+    }
+    cancelAlbumTransition()
+    void navigate({
+      to: '/album/$albumSlug',
+      params: { albumSlug: playingAlbum.slug },
+    })
+  }
+
   return (
     <aside
-      aria-label="视图与播放控制"
-      className="fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-2xl landscape:flex"
+      aria-label="导航与播放控制"
+      className="fixed bottom-[max(16px,env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex -translate-x-1/2 flex-row items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-2xl transition-colors duration-300 landscape:top-1/2 landscape:right-5 landscape:bottom-auto landscape:left-auto landscape:translate-x-0 landscape:-translate-y-1/2 landscape:flex-col"
       style={glassStyle}
     >
-      {/* 1. Return directly to 3D Shelf */}
+      {/* 1. Shelf / Home */}
       <button
-        aria-label="返回黑胶书架"
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-inherit transition-opacity hover:opacity-100 active:scale-95"
-        onClick={handleGoShelf}
-        style={{ opacity: 0.8 }}
-        title="返回书架"
+        aria-current={isHome ? 'page' : undefined}
+        aria-label="首页黑胶书架"
+        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-all active:scale-95"
+        onClick={handleGoHome}
+        style={{
+          backgroundColor: isHome ? activePillBg : 'transparent',
+          opacity: isHome ? 1 : 0.78,
+        }}
+        title="首页书架"
         type="button"
       >
         <svg
@@ -172,27 +129,22 @@ export function PlayerDock({
         </svg>
       </button>
 
-      {/* 2. Center mini vinyl + Play/Pause capsule */}
+      {/* 2. Middle combined control: Now Playing cover + Play/Pause */}
       <div
-        className="flex flex-col items-center gap-2 rounded-full px-1 py-1.5"
-        style={{
-          backgroundColor: surface === 'player' ? activePillBg : 'transparent',
-        }}
+        className="flex flex-row items-center gap-1.5 rounded-full px-1.5 py-1 transition-colors duration-200 landscape:flex-col landscape:px-1 landscape:py-1.5"
+        style={middleGroupStyle}
       >
         <button
-          aria-label="切换到唱机视图"
-          className="relative flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 p-0 shadow-sm transition-transform active:scale-95"
-          onClick={() => {
-            if (surface === 'detail' && onTogglePlayerView) {
-              onTogglePlayerView()
-            } else if (playingAlbum) {
-              handleOpenPlayingAlbum()
-            }
-          }}
+          aria-current={isPlayer ? 'page' : undefined}
+          aria-label={playingAlbum ? `进入正在播放（${playingAlbum.title}）` : '暂无正在播放的专辑'}
+          className="relative flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 p-0 shadow-sm transition-all active:scale-95 disabled:cursor-default"
+          disabled={!playingAlbum}
+          onClick={handleGoPlayer}
           style={{
-            backgroundColor: playingAlbum?.theme.dominant ?? 'rgba(128,128,128,0.28)',
+            backgroundColor: playingAlbum?.theme.dominant ?? 'rgba(128, 128, 128, 0.24)',
+            opacity: playingAlbum ? 1 : 0.45,
           }}
-          title="黑胶唱机"
+          title={playingAlbum ? `正在播放：${playingAlbum.title}` : '暂无播放'}
           type="button"
         >
           {coverUrl ? (
@@ -204,20 +156,16 @@ export function PlayerDock({
               style={{ animationPlayState: player.isPlaying ? 'running' : 'paused' }}
             />
           ) : (
-            <span className="h-2.5 w-2.5 rounded-full bg-current opacity-60" />
+            <span className="h-2.5 w-2.5 rounded-full bg-current opacity-55" />
           )}
         </button>
 
         <button
-          aria-label={player.isPlaying ? '暂停播放' : '开始播放'}
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-inherit transition-transform active:scale-95"
-          onClick={() => {
-            if (playingAlbum) {
-              togglePlayPause()
-            } else if (onTogglePlayerView) {
-              onTogglePlayerView()
-            }
-          }}
+          aria-label={player.isPlaying ? '暂停播放' : '继续播放'}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-inherit transition-all active:scale-95 disabled:cursor-default"
+          disabled={!playingAlbum}
+          onClick={handleTogglePlay}
+          style={{ opacity: playingAlbum ? 1 : 0.4 }}
           title={player.isPlaying ? '暂停' : '播放'}
           type="button"
         >
@@ -234,16 +182,20 @@ export function PlayerDock({
         </button>
       </div>
 
-      {/* 3. Toggle Tracklist / Detail view */}
+      {/* 3. Current Playing Album detail page */}
       <button
-        aria-label={surface === 'player' ? '查看曲目列表' : '切换到唱机视图'}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-opacity active:scale-95"
-        onClick={onTogglePlayerView}
+        aria-current={isViewingPlayingAlbum ? 'page' : undefined}
+        aria-label={
+          playingAlbum ? `查看正在播放的专辑《${playingAlbum.title}》` : '暂无正在播放的专辑'
+        }
+        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-all active:scale-95 disabled:cursor-default"
+        disabled={!playingAlbum}
+        onClick={handleGoPlayingAlbum}
         style={{
-          backgroundColor: surface === 'detail' ? activePillBg : 'transparent',
-          opacity: surface === 'detail' ? 1 : 0.8,
+          backgroundColor: isViewingPlayingAlbum ? activePillBg : 'transparent',
+          opacity: playingAlbum ? (isViewingPlayingAlbum ? 1 : 0.8) : 0.38,
         }}
-        title="曲目列表"
+        title={playingAlbum ? `专辑详情：${playingAlbum.title}` : '暂无播放专辑'}
         type="button"
       >
         <svg
