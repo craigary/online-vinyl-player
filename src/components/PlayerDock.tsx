@@ -51,13 +51,13 @@ export function PlayerDock() {
         background: 'rgba(255, 255, 255, 0.14)',
         borderColor: 'rgba(255, 255, 255, 0.24)',
         color: 'rgba(255, 255, 255, 0.94)',
-        boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+        boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24)',
       }
     : {
         background: 'rgba(255, 255, 255, 0.56)',
         borderColor: 'rgba(255, 255, 255, 0.74)',
         color: 'rgba(18, 18, 22, 0.9)',
-        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
+        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12)',
       }
 
   const activePillBg = isDarkSurface ? 'rgba(255, 255, 255, 0.2)' : 'rgba(18, 18, 22, 0.09)'

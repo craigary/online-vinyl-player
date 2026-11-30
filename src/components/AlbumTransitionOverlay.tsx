@@ -165,7 +165,7 @@ export function AlbumTransitionOverlay() {
             orientation={transition.orientation}
             shadeStrength={pose.shadeStrength}
             shadowRotateZ={pose.rotateZ}
-            shadowStrength={pose.shadowStrength}
+            shadowStrength={progress >= 1 ? 0 : pose.shadowStrength}
             size={pose.size}
             tiltX={0}
             tiltY={0}

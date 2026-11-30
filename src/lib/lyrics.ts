@@ -100,7 +100,11 @@ const fetchTrackLyricsFn = createServerFn({ method: 'GET' })
 const lyricsCache = new Map<string, Array<LyricLine> | null>()
 const inFlightLyrics = new Map<string, Promise<Array<LyricLine> | null>>()
 
-async function loadTrackLyrics(trackId: string): Promise<Array<LyricLine> | null> {
+export function getCachedTrackLyrics(trackId: string): Array<LyricLine> | null | undefined {
+  return lyricsCache.has(trackId) ? (lyricsCache.get(trackId) ?? null) : undefined
+}
+
+export async function loadTrackLyrics(trackId: string): Promise<Array<LyricLine> | null> {
   if (lyricsCache.has(trackId)) {
     return lyricsCache.get(trackId) ?? null
   }

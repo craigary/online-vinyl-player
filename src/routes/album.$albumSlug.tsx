@@ -254,6 +254,7 @@ function AlbumDetailPage() {
       const distance = index >= 0 ? index - savedOffset : 0
       const startAngles = resolveDetailTargetAngles(metrics.orientation)
 
+      setIsCoverRevealed(false)
       startAlbumTransition({
         direction: 'to-home',
         album,
@@ -301,6 +302,7 @@ function AlbumDetailPage() {
         const isMatchedLandscape =
           playingAlbumSlug === album.slug && metrics.orientation === 'landscape'
 
+        setIsCoverRevealed(false)
         startAlbumTransition({
           direction: isMatchedLandscape ? 'to-player-match' : 'to-player-exit',
           album,

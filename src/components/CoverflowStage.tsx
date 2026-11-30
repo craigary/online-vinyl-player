@@ -896,7 +896,8 @@ export function CoverflowStage() {
   return (
     <main
       aria-label={`${catalog.artist.name} 专辑黑胶封面墙`}
-      className="relative h-lvh w-full overflow-x-clip overscroll-none select-none landscape:overflow-hidden"
+      className="relative h-full w-full overflow-hidden overscroll-none select-none"
+      data-viewport-lock="true"
       onPointerCancel={handlePointerUpOrCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -906,10 +907,10 @@ export function CoverflowStage() {
         touchAction: 'none',
       }}
     >
-      {/* Full-bleed shelf backdrop (overscans past 100lvh so iOS Safari's bottom toolbar shows no seam) */}
+      {/* Full-bleed shelf backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
+        className="pointer-events-none fixed inset-0"
         style={{
           background:
             'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
@@ -920,7 +921,7 @@ export function CoverflowStage() {
       {activeAlbum ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32 transition-colors duration-700"
+          className="pointer-events-none fixed inset-0 transition-colors duration-700"
           style={{
             background: `radial-gradient(circle at ${
               orientation === 'landscape' ? '50% 50%' : '50% 44%'
@@ -930,16 +931,13 @@ export function CoverflowStage() {
       ) : null}
 
       {/* Fine paper / photographic grain texture */}
-      <div
-        aria-hidden="true"
-        className="vinyl-grain-overlay pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
-      />
+      <div aria-hidden="true" className="vinyl-grain-overlay pointer-events-none fixed inset-0" />
 
       {/* Returning detail or player backdrop dissolve */}
       {dissolveBackdropColor ? (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-x-0 -top-32 -bottom-32 z-10 transition-opacity motion-reduce:transition-none ${
+          className={`pointer-events-none fixed inset-0 z-10 transition-opacity motion-reduce:transition-none ${
             hasFromPlayerFade
               ? 'duration-480 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'duration-360 ease-out'
@@ -953,7 +951,7 @@ export function CoverflowStage() {
 
       {/* 3D Perspective Stage */}
       <div
-        className={`relative flex h-dvh w-full items-center justify-center ${
+        className={`relative flex h-full w-full items-center justify-center ${
           hasFromPlayerFade
             ? 'transition-[opacity,transform] duration-580 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
             : ''

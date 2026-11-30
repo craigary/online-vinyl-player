@@ -53,7 +53,7 @@ const SWIPE_ACTIVATE_PX = 12
 const SWIPE_FLICK_VELOCITY = 0.35
 const SLIDE_SETTLE_MS = 420
 const MOUNT_SETTLE_MS = 560
-const PLAYER_MATCH_VINYL_MS = 610
+const PLAYER_MATCH_VINYL_MS = 760
 const PLAYER_SLIDE_IN_MS = 860
 const PORTRAIT_EXIT_MS = 220
 const EMPTY_DECK_BG = '#26282d'
@@ -120,6 +120,7 @@ function NowPlayingPage() {
   const settleTimerRef = useRef<number | null>(null)
   const exitTimerRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLElement>(null)
+  const trackMetaRef = useRef<HTMLDivElement>(null)
   const landscapeJacketRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
   const { gyroEnabled } = useGyroPermission(reducedMotion)
@@ -780,6 +781,10 @@ function NowPlayingPage() {
     if (isEmptyDeck || isMountingDisc || isRouteEntering || isRouteExiting || isSettling) {
       return
     }
+    const trackMetaRect = trackMetaRef.current?.getBoundingClientRect()
+    if (trackMetaRect && trackMetaRect.height > 0 && event.clientY >= trackMetaRect.top) {
+      return
+    }
     const stride = getSlideStride(event.currentTarget.clientWidth)
     swipeRef.current = {
       pointerId: event.pointerId,
@@ -937,15 +942,33 @@ function NowPlayingPage() {
         ? `transform ${MOUNT_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
         : isRouteSettling
           ? hasMatchedJacketTransition
-            ? 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, opacity 420ms ease-out 30ms'
+            ? 'none'
             : 'transform 780ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
           : isSettling && !isSwiping
             ? `transform ${SLIDE_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
             : 'none'
 
+  const matchedVinylStyle: CSSProperties | undefined = hasMatchedJacketTransition
+    ? isRouteMatchEntering
+      ? {
+          transform: 'translate3d(-78%, 0, 0) scale(0.88)',
+          opacity: 0,
+          transition: 'none',
+        }
+      : isRouteSettling
+        ? {
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            opacity: 1,
+            transition:
+              'transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 200ms, opacity 220ms ease-out 200ms',
+          }
+        : undefined
+    : undefined
+
   return (
     <main
-      className="relative h-dvh w-full touch-pan-y overflow-hidden transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none"
+      className="relative h-full w-full touch-pan-y overflow-hidden transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none"
+      data-viewport-lock="true"
       onClickCapture={handleStageClickCapture}
       onPointerCancel={handleStagePointerEnd}
       onPointerDown={handleStagePointerDown}
@@ -960,7 +983,7 @@ function NowPlayingPage() {
       {/* Subtle atmospheric vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 -top-32 -bottom-32"
+        className="pointer-events-none fixed inset-0"
         style={{
           background:
             'radial-gradient(ellipse 90% 80% at 30% 25%, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.22) 100%)',
@@ -1011,9 +1034,7 @@ function NowPlayingPage() {
                 const vinylTransform =
                   mountPhase === 'entering' || isRouteSlideEntering
                     ? 'translate3d(-145%, 0, 0)'
-                    : isRouteMatchEntering
-                      ? 'translate3d(-34%, 0, 0)'
-                      : `translate3d(calc(${vinylBasePct}% + ${(slideOffsetX * LANDSCAPE_VINYL_PARALLAX).toFixed(1)}px), 0, 0)`
+                    : `translate3d(calc(${vinylBasePct}% + ${(slideOffsetX * LANDSCAPE_VINYL_PARALLAX).toFixed(1)}px), 0, 0)`
                 const jacketTransform =
                   mountPhase === 'entering' || isRouteSlideEntering
                     ? 'translate3d(-115%, 0, 0)'
@@ -1025,13 +1046,19 @@ function NowPlayingPage() {
                       className="pointer-events-none absolute inset-0 z-1 flex items-center justify-center pr-16 pb-28 will-change-transform"
                       style={{
                         transform: vinylTransform,
-                        opacity: isRouteMatchEntering ? 0 : 1,
                         transition: carouselTransition,
                       }}
                     >
                       <div className="relative flex items-center">
                         <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
-                        <div className="pointer-events-auto relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]">
+                        <div
+                          className={`pointer-events-auto relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)] ${
+                            hasMatchedJacketTransition && isRouteEntering
+                              ? 'will-change-transform'
+                              : ''
+                          }`}
+                          style={matchedVinylStyle}
+                        >
                           <div
                             className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                               isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
@@ -1066,14 +1093,18 @@ function NowPlayingPage() {
                           ref={isCenterSlot ? landscapeJacketRef : undefined}
                           style={{
                             backgroundColor: activeAlbum.theme.accent,
-                            visibility: isCenterSlot && !isJacketRevealed ? 'hidden' : 'visible',
+                            opacity: isCenterSlot && !isJacketRevealed ? 0 : 1,
+                            pointerEvents: isCenterSlot && !isJacketRevealed ? 'none' : undefined,
                           }}
                         >
                           {coverUrl ? (
                             <img
                               alt={`${activeAlbum.title} 专辑封面`}
                               className="h-full w-full object-cover"
+                              decoding="sync"
                               draggable={false}
+                              fetchPriority="high"
+                              loading="eager"
                               src={coverUrl}
                             />
                           ) : null}
@@ -1224,6 +1255,7 @@ function NowPlayingPage() {
         className={`pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none landscape:px-10 landscape:pr-24 ${
           isRouteExiting ? 'duration-200' : 'duration-700'
         }`}
+        ref={trackMetaRef}
         style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
       >
         <div className="mx-auto w-full max-w-lg landscape:max-w-none">
