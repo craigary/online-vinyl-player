@@ -15,7 +15,7 @@ import appCss from '../styles.css?url'
 
 const SITE_TITLE = `${catalog.artist.name} FM`
 const SITE_DESCRIPTION = `${catalog.artist.name} 黑胶唱片在线播放器`
-const OG_IMAGE_URL = getSiteUrl('/og-logo.png')
+const OG_IMAGE_URL = getSiteUrl('/og.png')
 const HOME_URL = getAbsoluteSiteUrl('/')
 
 export const Route = createRootRoute({
@@ -36,8 +36,8 @@ export const Route = createRootRoute({
       { property: 'og:description', content: SITE_DESCRIPTION },
       { property: 'og:image', content: OG_IMAGE_URL },
       { property: 'og:image:type', content: 'image/png' },
-      { property: 'og:image:width', content: '512' },
-      { property: 'og:image:height', content: '512' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
       { property: 'og:image:alt', content: SITE_TITLE },
       { name: 'twitter:card', content: 'summary_large_image' },
     ],

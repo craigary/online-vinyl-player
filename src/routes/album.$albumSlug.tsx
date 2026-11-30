@@ -32,16 +32,16 @@ import {
   formatReleaseDate,
   formatTrackDuration,
   getAbsoluteSiteUrl,
+  getAlbumOgUrl,
   getMediaUrl,
-  getOgCoverUrl,
   getOptimizedCoverUrl,
   getSavedShelfOffset,
+  getTrackOgUrl,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
   markCoverUrlLoaded,
   markOptimizedCoverUnavailable,
   markReturningToShelf,
-  OG_COVER_SIZE,
   type Track,
 } from '#/lib/catalog'
 import { setThemeColor } from '#/lib/colorScheme'
@@ -76,8 +76,8 @@ export const Route = createFileRoute('/album/$albumSlug')({
     }
     const { album, sharedTrack } = loaderData
     const releaseYear = album.releaseDate.slice(0, 4)
-    const ogImage = getOgCoverUrl(album.cover.ogKey || album.cover.key)
-    const ogImageAlt = `${album.title} 专辑封面`
+    const ogImage = sharedTrack ? getTrackOgUrl(sharedTrack.id) : getAlbumOgUrl(album.slug)
+    const ogImageAlt = sharedTrack ? `${sharedTrack.title} · ${album.title}` : album.title
 
     const pageTitle = sharedTrack
       ? `${sharedTrack.title} · ${album.title} · ${siteTitle}`
@@ -103,9 +103,9 @@ export const Route = createFileRoute('/album/$albumSlug')({
         ...(ogImage
           ? [
               { property: 'og:image', content: ogImage },
-              { property: 'og:image:type', content: 'image/jpeg' },
-              { property: 'og:image:width', content: String(OG_COVER_SIZE) },
-              { property: 'og:image:height', content: String(OG_COVER_SIZE) },
+              { property: 'og:image:type', content: 'image/png' },
+              { property: 'og:image:width', content: '1200' },
+              { property: 'og:image:height', content: '630' },
               { property: 'og:image:alt', content: ogImageAlt },
             ]
           : []),
