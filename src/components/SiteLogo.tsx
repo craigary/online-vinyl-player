@@ -79,7 +79,7 @@ export function SiteLogo() {
     <button
       aria-current={isHome ? 'page' : undefined}
       aria-label={isHome ? SITE_TITLE : `返回 ${SITE_TITLE} 首页`}
-      className="fixed top-[max(14px,env(safe-area-inset-top,0px))] left-4 z-30 flex h-9 cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-[color,filter,opacity,transform] duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] select-none hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-95 disabled:cursor-default disabled:active:scale-100 motion-reduce:transition-none landscape:top-6 landscape:left-[29px] landscape:h-11"
+      className="fixed top-[calc(max(16px,env(safe-area-inset-top,0px))-2px)] left-4 z-30 flex h-9 cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-[color,filter,opacity,transform] duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] select-none hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-95 disabled:cursor-default disabled:active:scale-100 motion-reduce:transition-none landscape:top-6 landscape:left-[29px] landscape:h-11"
       disabled={isHome}
       onClick={handleGoHome}
       onPointerDown={(event) => event.stopPropagation()}

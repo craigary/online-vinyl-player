@@ -6,6 +6,9 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus'
 
+// Avoid cloudflared's default QUIC (UDP) transport which is often blocked or unstable on mobile/corporate networks
+process.env.TUNNEL_TRANSPORT_PROTOCOL ??= 'http2'
+
 function buildFontsPlugin(): Plugin {
   let buildPromise: Promise<void> | null = null
   const ensureFonts = () => {
@@ -50,10 +53,16 @@ const config = defineConfig({
     options: { typeAware: true, typeCheck: true },
   },
   resolve: { tsconfigPaths: true },
+  server: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
+  preview: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
   plugins: lazyPlugins(() => [
     devtools(),
     buildFontsPlugin(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    cloudflare({ viteEnvironment: { name: 'ssr' }, tunnel: true }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

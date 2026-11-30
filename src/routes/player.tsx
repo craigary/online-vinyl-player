@@ -41,6 +41,7 @@ import {
   type Album,
   type Track,
 } from '#/lib/catalog'
+import { setThemeColor } from '#/lib/colorScheme'
 import {
   getScreenOrientationAngle,
   mapGyroDeltaToScreenTilt,
@@ -670,6 +671,25 @@ function NowPlayingPage() {
     }
   }, [clearSettleTimer])
 
+  // Reset any scroll offset carried over from /album/$albumSlug
+  useIsomorphicLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+
+  // Prevent iOS Safari document scroll / rubber-band without locking html/body overflow (which breaks Liquid Glass edge-to-edge)
+  useEffect(() => {
+    const handleTouchMove = (event: TouchEvent) => {
+      if (document.querySelector('dialog[open]')) {
+        return
+      }
+      event.preventDefault()
+    }
+    document.addEventListener('touchmove', handleTouchMove, { passive: false })
+    return () => {
+      document.removeEventListener('touchmove', handleTouchMove)
+    }
+  }, [])
+
   // Coordinate shared-cover morph or slide-out/slide-in when arriving from an album detail page
   useIsomorphicLayoutEffect(() => {
     if (!incomingTransition) {
@@ -764,7 +784,7 @@ function NowPlayingPage() {
 
   const isDarkTheme = activeAlbum ? activeAlbum.theme.isDark : true
 
-  // Sync document background with active album theme (or charcoal default when deck is empty)
+  // Sync document background and browser theme-color with active album theme (or charcoal default when deck is empty)
   useEffect(() => {
     const html = document.documentElement
     const body = document.body
@@ -772,6 +792,7 @@ function NowPlayingPage() {
     const prevBodyBg = body.style.backgroundColor
     html.style.backgroundColor = stageBg
     body.style.backgroundColor = stageBg
+    setThemeColor(stageBg)
     return () => {
       html.style.backgroundColor = prevHtmlBg
       body.style.backgroundColor = prevBodyBg
@@ -1037,8 +1058,8 @@ function NowPlayingPage() {
 
   return (
     <main
-      className="relative h-full w-full touch-pan-y overflow-hidden transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none"
-      data-viewport-lock="true"
+      className="relative h-dvh w-full touch-none overflow-x-clip overscroll-none transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none landscape:overflow-hidden"
+      data-single-screen="true"
       onClickCapture={handleStageClickCapture}
       onPointerCancel={handleStagePointerEnd}
       onPointerDown={handleStagePointerDown}
@@ -1050,13 +1071,13 @@ function NowPlayingPage() {
         opacity: entered ? 1 : 0,
       }}
     >
-      {/* Subtle atmospheric vignette */}
+      {/* Subtle atmospheric highlight (in-flow overscan and fades to transparent at edges to match Safari chrome seamlessly) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
+        className="pointer-events-none absolute inset-x-0 -top-32 -bottom-32"
         style={{
           background:
-            'radial-gradient(ellipse 90% 80% at 30% 25%, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.22) 100%)',
+            'radial-gradient(ellipse 76% 66% at 34% 28%, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.03) 48%, transparent 100%)',
         }}
       />
 
@@ -1213,7 +1234,7 @@ function NowPlayingPage() {
         </div>
       </div>
 
-      {/* Portrait turntable stage: stationary tonearm + continuously draggable giant vinyl carousel */}
+      {/* Portrait turntable stage: plain relative in-flow so Safari 26 Liquid Glass never clips at top/bottom */}
       <div className="relative z-10 flex h-full w-full flex-col justify-between pt-[max(20px,env(safe-area-inset-top,0px))] pb-[calc(11.5rem+env(safe-area-inset-bottom,0px))] landscape:hidden">
         {/* Vinyl + stationary tonearm viewport (no vertical overflow clip so vinyl drop-shadow breathes cleanly) */}
         <div className="relative flex-1">

@@ -11,10 +11,10 @@ const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
 
 /**
  * Tiny synchronous FOUC-prevention script placed immediately after
- * <meta name="color-scheme" content="light dark"> in <head>.
+ * <meta name="color-scheme" content="light dark"> and <meta name="theme-color"> in <head>.
  */
 export const COLOR_SCHEME_INIT_SCRIPT =
-  "try{var s=localStorage.getItem('color-scheme');var c=s==='dark'||s==='light'?s:'light dark';var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content=c;if(location.pathname==='/'){var d=c==='dark'||(c==='light dark'&&matchMedia('(prefers-color-scheme: dark)').matches);var t=document.querySelector('meta[name=\"theme-color\"]');if(t)t.content=d?'#16171b':'#e4e5e9';}}catch{}"
+  "try{var s=localStorage.getItem('color-scheme');var c=s==='dark'||s==='light'?s:'light dark';var r=document.documentElement;if(s==='dark'||s==='light'){r.dataset.colorScheme=s;}else{delete r.dataset.colorScheme;}var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content=c;var t=document.querySelector('meta[name=\"theme-color\"]');if(t){if(location.pathname==='/'){var d=c==='dark'||(c==='light dark'&&matchMedia('(prefers-color-scheme: dark)').matches);t.content=d?'#16171b':'#e4e5e9';}else if(location.pathname==='/player'){t.content='#26282d';}}}catch{}"
 
 function parsePreference(value: string | null): ColorSchemePreference {
   if (value === 'dark' || value === 'light') {
@@ -37,6 +37,12 @@ function readStoredPreference(): ColorSchemePreference {
 function applyColorSchemeMeta(preference: ColorSchemePreference): void {
   if (typeof document === 'undefined') {
     return
+  }
+  const root = document.documentElement
+  if (preference === 'dark' || preference === 'light') {
+    root.dataset.colorScheme = preference
+  } else {
+    delete root.dataset.colorScheme
   }
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
   if (meta) {
@@ -130,14 +136,20 @@ export function getNextColorSchemePreference(
   return 'system'
 }
 
-export function syncHomeThemeColor(isDark: boolean): void {
+export function setThemeColor(color: string): void {
   if (typeof document === 'undefined') {
     return
   }
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) {
-    meta.content = isDark ? SHELF_BG_DARK : SHELF_BG_LIGHT
+  const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+  for (const meta of metas) {
+    if (meta.content !== color) {
+      meta.content = color
+    }
   }
+}
+
+export function syncHomeThemeColor(isDark: boolean): void {
+  setThemeColor(isDark ? SHELF_BG_DARK : SHELF_BG_LIGHT)
 }
 
 export function useColorScheme() {

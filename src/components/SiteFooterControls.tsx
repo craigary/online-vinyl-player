@@ -52,7 +52,7 @@ export function SiteFooterControls() {
         background: 'var(--glass-bg)',
         borderColor: 'var(--glass-border)',
         color: 'var(--glass-text)',
-        boxShadow: '0 8px 24px var(--glass-shadow)',
+        boxShadow: '0 4px 14px var(--glass-shadow)',
         outlineColor: 'var(--glass-text)',
       }
     : isDarkSurface
@@ -60,14 +60,14 @@ export function SiteFooterControls() {
           background: 'rgba(255, 255, 255, 0.14)',
           borderColor: 'rgba(255, 255, 255, 0.24)',
           color: 'rgba(255, 255, 255, 0.94)',
-          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.24)',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.22)',
           outlineColor: 'rgba(255, 255, 255, 0.94)',
         }
       : {
           background: 'rgba(255, 255, 255, 0.56)',
           borderColor: 'rgba(255, 255, 255, 0.74)',
           color: 'rgba(18, 18, 22, 0.9)',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
+          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
           outlineColor: 'rgba(18, 18, 22, 0.9)',
         }
 

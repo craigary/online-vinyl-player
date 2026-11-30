@@ -1,6 +1,7 @@
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
+import { useEffect } from 'react'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
 import { PlayerDock } from '#/components/PlayerDock'
@@ -22,9 +23,9 @@ export const Route = createRootRoute({
       { charSet: 'utf8' },
       {
         name: 'viewport',
-        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+        content:
+          'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
       },
-      { name: 'theme-color', content: '#e4e5e9' },
       { title: SITE_TITLE },
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: SITE_TITLE },
@@ -83,11 +84,24 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const preventGestureZoom = (event: Event) => {
+      event.preventDefault()
+    }
+    document.addEventListener('gesturestart', preventGestureZoom, { passive: false })
+    document.addEventListener('gesturechange', preventGestureZoom, { passive: false })
+    return () => {
+      document.removeEventListener('gesturestart', preventGestureZoom)
+      document.removeEventListener('gesturechange', preventGestureZoom)
+    }
+  }, [])
+
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <HeadContent />
         <meta content="light dark" name="color-scheme" />
+        <meta content="#e4e5e9" data-app-theme-color="true" name="theme-color" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
       </head>
       <body>

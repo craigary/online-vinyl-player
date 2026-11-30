@@ -43,6 +43,7 @@ import {
   markReturningToShelf,
   type Track,
 } from '#/lib/catalog'
+import { setThemeColor } from '#/lib/colorScheme'
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
@@ -571,6 +572,8 @@ function AlbumDetailPage() {
       html.style.backgroundColor = album.theme.dominant
       body.style.backgroundColor = album.theme.dominant
     }
+
+    setThemeColor(album.theme.dominant)
 
     return () => {
       html.style.backgroundColor = prevHtmlBg

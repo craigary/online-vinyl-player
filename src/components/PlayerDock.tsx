@@ -51,20 +51,20 @@ export function PlayerDock() {
         background: 'var(--glass-bg)',
         borderColor: 'var(--glass-border)',
         color: 'var(--glass-text)',
-        boxShadow: '0 12px 32px var(--glass-shadow)',
+        boxShadow: '0 4px 14px var(--glass-shadow)',
       }
     : isDarkSurface
       ? {
           background: 'rgba(255, 255, 255, 0.14)',
           borderColor: 'rgba(255, 255, 255, 0.24)',
           color: 'rgba(255, 255, 255, 0.94)',
-          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24)',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.22)',
         }
       : {
           background: 'rgba(255, 255, 255, 0.56)',
           borderColor: 'rgba(255, 255, 255, 0.74)',
           color: 'rgba(18, 18, 22, 0.9)',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12)',
+          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
         }
 
   const activePillBg = isHome
@@ -161,7 +161,7 @@ export function PlayerDock() {
 
       <aside
         aria-label="导航与播放控制"
-        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border px-1.5 py-1 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col landscape:px-1 landscape:py-1.5"
+        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border p-1 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col"
         style={glassStyle}
       >
         {/* 1. Albums / Home */}
@@ -179,7 +179,7 @@ export function PlayerDock() {
         >
           <svg
             aria-hidden="true"
-            className="h-5 w-5"
+            className="h-5 w-5 rotate-90 transition-transform duration-300 landscape:rotate-0"
             fill="none"
             stroke="currentColor"
             strokeLinecap="round"
@@ -197,7 +197,7 @@ export function PlayerDock() {
 
         {/* 2. Middle combined control: Now Playing cover + Play/Pause */}
         <div
-          className="flex flex-row items-center gap-1.5 rounded-full px-1.5 py-1 transition-colors duration-200 landscape:flex-col landscape:px-1 landscape:py-1.5"
+          className="flex flex-row items-center gap-1.5 rounded-full p-1 transition-colors duration-200 landscape:flex-col"
           style={middleGroupStyle}
         >
           <button

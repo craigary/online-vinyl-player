@@ -179,6 +179,9 @@ export function CoverflowStage() {
   const navigateTimerRef = useRef<number | null>(null)
 
   const stageTiltRef = useRef<HTMLDivElement>(null)
+  const indicatorPrefixRef = useRef<HTMLSpanElement>(null)
+  const indicatorTitleRef = useRef<HTMLSpanElement>(null)
+  const [indicatorWidth, setIndicatorWidth] = useState<number | null>(null)
   const slotRefs = useRef<Array<HTMLDivElement | null>>([])
   const sleeveHandlesRef = useRef<Array<VinylSleeveBoxHandle | null>>([])
   const rafIdRef = useRef(0)
@@ -403,6 +406,7 @@ export function CoverflowStage() {
   // incoming to-home 3D sleeve flight to land pixel-exact in its shelf slot.
   useIsomorphicLayoutEffect(() => {
     hasClientHydrated = true
+    window.scrollTo(0, 0)
 
     const measureViewport = () => ({
       width: window.innerWidth,
@@ -906,13 +910,64 @@ export function CoverflowStage() {
     syncHomeThemeColor(isDark)
   }, [isDark])
 
+  // Prevent iOS Safari document scroll / rubber-band without locking html/body overflow (which breaks Liquid Glass edge-to-edge)
+  useEffect(() => {
+    const handleTouchMove = (event: TouchEvent) => {
+      if (document.querySelector('dialog[open]')) {
+        return
+      }
+      event.preventDefault()
+    }
+    document.addEventListener('touchmove', handleTouchMove, { passive: false })
+    return () => {
+      document.removeEventListener('touchmove', handleTouchMove)
+    }
+  }, [])
+
   const activeAlbum = albums[activeIndex]
+  const activeAlbumSlug = activeAlbum?.slug ?? null
+
+  useIsomorphicLayoutEffect(() => {
+    if (!isViewportReady || !activeAlbumSlug) {
+      return
+    }
+    const measureIndicator = () => {
+      const prefixEl = indicatorPrefixRef.current
+      const titleEl = indicatorTitleRef.current
+      if (!prefixEl || !titleEl) {
+        return
+      }
+      const maxWidth = Math.max(
+        0,
+        resolvedViewport.width - (orientation === 'landscape' ? 32 : 140)
+      )
+      // 28px horizontal padding (px-3.5) + 2px border + 2px subpixel buffer
+      const naturalWidth = Math.ceil(
+        prefixEl.getBoundingClientRect().width + titleEl.scrollWidth + 32
+      )
+      const nextWidth = Math.min(naturalWidth, maxWidth)
+      setIndicatorWidth((prev) => (prev === nextWidth ? prev : nextWidth))
+    }
+
+    measureIndicator()
+    let cancelled = false
+    if ('fonts' in document) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          measureIndicator()
+        }
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [activeAlbumSlug, isViewportReady, orientation, resolvedViewport.width])
 
   return (
     <main
       aria-label={`${catalog.artist.name} 专辑黑胶封面墙`}
-      className="relative h-full w-full overflow-hidden overscroll-none select-none"
-      data-viewport-lock="true"
+      className="relative h-dvh w-full overflow-x-clip overscroll-none select-none landscape:overflow-hidden"
+      data-single-screen="true"
       onPointerCancel={handlePointerUpOrCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -922,24 +977,27 @@ export function CoverflowStage() {
         touchAction: 'none',
       }}
     >
-      {/* Full-bleed shelf backdrop */}
+      {/* Full-bleed shelf backdrop (in-flow overscan so it paints behind Safari's top/bottom bars with zero seam) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
+        className="pointer-events-none absolute inset-x-0 -top-32 -bottom-32"
         style={{
           background:
-            'radial-gradient(ellipse 88% 76% at 50% 48%, var(--shelf-radial-start) 0%, var(--shelf-radial-mid) 58%, var(--shelf-radial-end) 100%)',
+            'radial-gradient(ellipse 84% 70% at 50% 48%, var(--shelf-radial-start) 0%, var(--shelf-radial-mid) 58%, var(--shelf-bg) 100%)',
         }}
       />
 
       {/* Fine paper / photographic grain texture */}
-      <div aria-hidden="true" className="vinyl-grain-overlay pointer-events-none fixed inset-0" />
+      <div
+        aria-hidden="true"
+        className="vinyl-grain-overlay pointer-events-none absolute inset-x-0 -top-32 -bottom-32"
+      />
 
       {/* Returning detail or player backdrop dissolve */}
       {dissolveBackdropColor ? (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-10 transition-opacity motion-reduce:transition-none ${
+          className={`pointer-events-none absolute inset-x-0 -top-32 -bottom-32 z-10 transition-opacity motion-reduce:transition-none ${
             hasFromPlayerFade
               ? 'duration-480 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'duration-360 ease-out'
@@ -951,7 +1009,7 @@ export function CoverflowStage() {
         />
       ) : null}
 
-      {/* 3D Perspective Stage */}
+      {/* 3D Perspective Stage (plain relative in-flow so Safari 26 Liquid Glass never clips at top/bottom) */}
       <div
         className={`relative flex h-full w-full items-center justify-center ${
           hasFromPlayerFade
@@ -1058,23 +1116,40 @@ export function CoverflowStage() {
         </div>
       </div>
 
+      {/* Soft portrait top-edge fade so upper sleeves dissolve cleanly into the shelf canvas instead of hard-clipping at y=0 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(max(16px,env(safe-area-inset-top,0px))+56px)] landscape:hidden"
+        style={{
+          background:
+            'linear-gradient(to bottom, var(--shelf-bg) 0%, color-mix(in srgb, var(--shelf-bg) 72%, transparent) 42%, transparent 100%)',
+        }}
+      />
+
       {/* Minimal unobtrusive album index indicator for orientation */}
       {activeAlbum && isViewportReady ? (
         <div
           aria-live="polite"
-          className={`liquid-glass-chip pointer-events-none fixed z-20 truncate rounded-full px-3.5 py-1 text-xs font-medium tracking-wide transition-colors duration-300 ${
+          className={`liquid-glass-chip pointer-events-none fixed z-20 inline-flex h-8 items-center overflow-hidden rounded-full px-3.5 text-xs font-medium tracking-wide transition-[width,color,background-color,border-color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             orientation === 'landscape'
-              ? 'bottom-4 left-1/2 max-w-[calc(100vw-32px)] -translate-x-1/2'
+              ? 'bottom-5 left-1/2 max-w-[calc(100vw-32px)] -translate-x-1/2'
               : 'top-[max(16px,env(safe-area-inset-top,0px))] left-1/2 max-w-[calc(100vw-140px)] -translate-x-1/2'
           }`}
+          style={indicatorWidth !== null ? { width: `${indicatorWidth}px` } : undefined}
         >
-          <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
-            {activeAlbum.releaseDate}
+          <span className="flex w-full min-w-0 items-center">
+            <span className="inline-flex shrink-0 items-center" ref={indicatorPrefixRef}>
+              <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
+                {activeAlbum.releaseDate}
+              </span>
+              <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
+                ·
+              </span>
+            </span>
+            <span className="truncate" ref={indicatorTitleRef}>
+              {activeAlbum.title}
+            </span>
           </span>
-          <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
-            ·
-          </span>
-          <span>{activeAlbum.title}</span>
         </div>
       ) : null}
     </main>
