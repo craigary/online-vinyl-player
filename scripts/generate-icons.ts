@@ -62,6 +62,7 @@ async function main() {
     { filename: 'icon-192.png', data: renderPng(svg, 192) },
     { filename: 'icon-512.png', data: renderPng(svg, 512) },
     { filename: 'apple-touch-icon.png', data: renderPng(squareSvg, 180) },
+    { filename: 'og-logo.png', data: renderPng(squareSvg, 512) },
   ]
 
   await Promise.all(

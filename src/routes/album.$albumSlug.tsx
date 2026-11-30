@@ -31,16 +31,17 @@ import {
   formatAlbumDuration,
   formatReleaseDate,
   formatTrackDuration,
-  getAlbumOgUrl,
+  getAbsoluteSiteUrl,
   getMediaUrl,
+  getOgCoverUrl,
   getOptimizedCoverUrl,
   getSavedShelfOffset,
-  getTrackOgUrl,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
   markCoverUrlLoaded,
   markOptimizedCoverUnavailable,
   markReturningToShelf,
+  OG_COVER_SIZE,
   type Track,
 } from '#/lib/catalog'
 import { setThemeColor } from '#/lib/colorScheme'
@@ -75,35 +76,39 @@ export const Route = createFileRoute('/album/$albumSlug')({
     }
     const { album, sharedTrack } = loaderData
     const releaseYear = album.releaseDate.slice(0, 4)
+    const ogImage = getOgCoverUrl(album.cover.ogKey || album.cover.key)
+    const ogImageAlt = `${album.title} 专辑封面`
 
-    if (sharedTrack) {
-      const pageTitle = `${sharedTrack.title} · ${album.title} · ${siteTitle}`
-      const description = `${album.title} · ${releaseYear} · ${formatTrackDuration(sharedTrack.duration)}`
-      const ogImage = getTrackOgUrl(sharedTrack.id)
-      return {
-        meta: [
-          { title: pageTitle },
-          { name: 'theme-color', content: album.theme.dominant },
-          { name: 'description', content: description },
-          { property: 'og:title', content: pageTitle },
-          { property: 'og:description', content: description },
-          ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
-        ],
-      }
-    }
-
+    const pageTitle = sharedTrack
+      ? `${sharedTrack.title} · ${album.title} · ${siteTitle}`
+      : `${album.title} · ${siteTitle}`
     const totalDuration = album.tracks.reduce((sum, track) => sum + track.duration, 0)
-    const pageTitle = `${album.title} · ${siteTitle}`
-    const description = `${releaseYear} · ${album.tracks.length} 首 · ${formatAlbumDuration(totalDuration)}`
-    const ogImage = getAlbumOgUrl(album.slug)
+    const description = sharedTrack
+      ? `${album.title} · ${releaseYear} · ${formatTrackDuration(sharedTrack.duration)}`
+      : `${releaseYear} · ${album.tracks.length} 首 · ${formatAlbumDuration(totalDuration)}`
+    const pageUrl = getAbsoluteSiteUrl(
+      sharedTrack
+        ? `/album/${album.slug}?track=${encodeURIComponent(sharedTrack.id)}`
+        : `/album/${album.slug}`
+    )
+
     return {
       meta: [
         { title: pageTitle },
         { name: 'theme-color', content: album.theme.dominant },
         { name: 'description', content: description },
+        ...(pageUrl ? [{ property: 'og:url', content: pageUrl }] : []),
         { property: 'og:title', content: pageTitle },
         { property: 'og:description', content: description },
-        ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
+        ...(ogImage
+          ? [
+              { property: 'og:image', content: ogImage },
+              { property: 'og:image:type', content: 'image/jpeg' },
+              { property: 'og:image:width', content: String(OG_COVER_SIZE) },
+              { property: 'og:image:height', content: String(OG_COVER_SIZE) },
+              { property: 'og:image:alt', content: ogImageAlt },
+            ]
+          : []),
       ],
     }
   },

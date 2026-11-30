@@ -60,6 +60,20 @@ export const trackMap = new Map<string, { album: Album; track: Track }>(
 )
 
 const MEDIA_BASE_URL = (import.meta.env.VITE_MEDIA_BASE_URL ?? '').replace(/\/+$/, '')
+const SITE_URL = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/+$/, '')
+
+export function getSiteUrl(path = '/'): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return SITE_URL ? `${SITE_URL}${normalizedPath}` : normalizedPath
+}
+
+export function getAbsoluteSiteUrl(path = '/'): string | null {
+  if (!SITE_URL) {
+    return null
+  }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${SITE_URL}${normalizedPath}`
+}
 
 export function hasMediaBaseUrl(): boolean {
   return MEDIA_BASE_URL.length > 0
@@ -97,6 +111,21 @@ export function getAlbumOgUrl(albumSlug: string): string | null {
 
 export function getTrackOgUrl(trackId: string): string | null {
   return getMediaUrl(getTrackOgKey(trackId))
+}
+
+export const OG_COVER_SIZE = 600
+
+/**
+ * Build a square, bandwidth-friendly JPEG cover URL via Cloudflare Image
+ * Transformations for Open Graph, Twitter Cards, and iOS/macOS share sheets.
+ * Uses explicit `format=jpeg` for broad social crawler compatibility.
+ */
+export function getOgCoverUrl(key: string): string | null {
+  return getOptimizedCoverUrl(key, {
+    maxSize: OG_COVER_SIZE,
+    quality: 80,
+    format: 'jpeg',
+  })
 }
 
 export interface CoverImageOptions {

@@ -8,14 +8,15 @@ import { PlayerDock } from '#/components/PlayerDock'
 import { ShareButton } from '#/components/ShareButton'
 import { SiteFooterControls } from '#/components/SiteFooterControls'
 import { SiteLogo } from '#/components/SiteLogo'
-import { catalog } from '#/lib/catalog'
+import { catalog, getAbsoluteSiteUrl, getSiteUrl } from '#/lib/catalog'
 import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
 
 import appCss from '../styles.css?url'
 
 const SITE_TITLE = `${catalog.artist.name} FM`
-const SITE_URL = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/+$/, '')
-const OG_IMAGE_URL = SITE_URL ? `${SITE_URL}/og.png` : '/og.png'
+const SITE_DESCRIPTION = `${catalog.artist.name} 黑胶唱片在线播放器`
+const OG_IMAGE_URL = getSiteUrl('/og-logo.png')
+const HOME_URL = getAbsoluteSiteUrl('/')
 
 export const Route = createRootRoute({
   head: () => ({
@@ -27,13 +28,17 @@ export const Route = createRootRoute({
           'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
       },
       { title: SITE_TITLE },
+      { name: 'description', content: SITE_DESCRIPTION },
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: SITE_TITLE },
+      ...(HOME_URL ? [{ property: 'og:url', content: HOME_URL }] : []),
       { property: 'og:title', content: SITE_TITLE },
+      { property: 'og:description', content: SITE_DESCRIPTION },
       { property: 'og:image', content: OG_IMAGE_URL },
       { property: 'og:image:type', content: 'image/png' },
-      { property: 'og:image:width', content: '1200' },
-      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:width', content: '512' },
+      { property: 'og:image:height', content: '512' },
+      { property: 'og:image:alt', content: SITE_TITLE },
       { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
