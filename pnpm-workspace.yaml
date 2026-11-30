@@ -4,6 +4,8 @@ allowBuilds:
   lightningcss: true
   sharp: true
   workerd: true
+minimumReleaseAgeExclude:
+  - satori
 packages:
   - .
 catalog:
