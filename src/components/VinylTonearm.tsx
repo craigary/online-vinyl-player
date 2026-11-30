@@ -44,6 +44,8 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
   className?: string
 }) {
   const plinthGradientId = useId()
+  const plinthClipId = useId()
+  const plinthInnerShadowId = useId()
   return (
     <div aria-hidden="true" className={`pointer-events-none ${className}`}>
       <svg className="h-full w-full overflow-visible" fill="none" viewBox="0 0 140 340">
@@ -53,9 +55,46 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
             <stop offset="65%" stopColor="rgba(255,255,255,0.03)" />
             <stop offset="100%" stopColor="rgba(0,0,0,0.12)" />
           </radialGradient>
+          <clipPath id={plinthClipId}>
+            <rect height="84" rx="28" width="56" x="60" y="10" />
+          </clipPath>
+          <filter
+            filterUnits="userSpaceOnUse"
+            height="116"
+            id={plinthInnerShadowId}
+            width="88"
+            x="44"
+            y="-6"
+          >
+            <feGaussianBlur stdDeviation="3.5" />
+          </filter>
         </defs>
+        <g clipPath={`url(#${plinthClipId})`}>
+          <rect fill={`url(#${plinthGradientId})`} height="84" rx="28" width="56" x="60" y="10" />
+          <rect
+            fill="none"
+            filter={`url(#${plinthInnerShadowId})`}
+            height="84"
+            rx="28"
+            stroke="rgba(0,0,0,0.42)"
+            strokeWidth="6"
+            width="56"
+            x="60"
+            y="11.5"
+          />
+          <rect
+            fill="none"
+            height="82"
+            rx="27"
+            stroke="rgba(0,0,0,0.18)"
+            strokeWidth="1"
+            width="54"
+            x="61"
+            y="11"
+          />
+        </g>
         <rect
-          fill={`url(#${plinthGradientId})`}
+          fill="none"
           height="84"
           rx="28"
           stroke="rgba(255,255,255,0.22)"
@@ -81,6 +120,8 @@ export const VinylTonearm = memo(function VinylTonearm({
 }: VinylTonearmProps) {
   const rodGradientId = useId()
   const gimbalGradientId = useId()
+  const gimbalClipId = useId()
+  const gimbalInnerShadowId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const retractTimerRef = useRef<number | null>(null)
   const dragRef = useRef<{
@@ -239,6 +280,19 @@ export const VinylTonearm = memo(function VinylTonearm({
             <stop offset="55%" stopColor="rgba(255,255,255,0.03)" />
             <stop offset="100%" stopColor="rgba(0,0,0,0.1)" />
           </linearGradient>
+          <clipPath id={gimbalClipId}>
+            <circle cx="88" cy="38" r="22" />
+          </clipPath>
+          <filter
+            filterUnits="userSpaceOnUse"
+            height="64"
+            id={gimbalInnerShadowId}
+            width="64"
+            x="56"
+            y="6"
+          >
+            <feGaussianBlur stdDeviation="2.4" />
+          </filter>
         </defs>
 
         {/* Rotating tonearm assembly anchored at pivot (88, 38) */}
@@ -251,10 +305,22 @@ export const VinylTonearm = memo(function VinylTonearm({
           }}
         >
           {/* Independent circular gimbal ring concentric with the outer capsule's top arc */}
+          <g clipPath={`url(#${gimbalClipId})`}>
+            <circle cx="88" cy="38" fill={`url(#${gimbalGradientId})`} r="22" />
+            <circle
+              cx="88"
+              cy="38"
+              fill="none"
+              filter={`url(#${gimbalInnerShadowId})`}
+              r="22"
+              stroke="rgba(0,0,0,0.3)"
+              strokeWidth="4"
+            />
+          </g>
           <circle
             cx="88"
             cy="38"
-            fill={`url(#${gimbalGradientId})`}
+            fill="none"
             r="22"
             stroke="rgba(255,255,255,0.2)"
             strokeWidth="1"

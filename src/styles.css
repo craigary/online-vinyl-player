@@ -5,7 +5,232 @@
 }
 
 :root {
-  --shelf-bg: #e4e5e9;
+  color-scheme: light dark;
+
+  --shelf-bg-light: #e4e5e9;
+  --shelf-bg-dark: #16171b;
+  --shelf-radial-start-light: #f2f2f4;
+  --shelf-radial-start-dark: #23252b;
+  --shelf-radial-mid-light: #e4e5e9;
+  --shelf-radial-mid-dark: #16171b;
+  --shelf-radial-end-light: #d2d4da;
+  --shelf-radial-end-dark: #0e0f12;
+
+  --text-primary-light: #141518;
+  --text-primary-dark: rgb(255 255 255 / 0.94);
+
+  --logo-color-light: rgb(18 18 22 / 0.78);
+  --logo-color-dark: rgb(255 255 255 / 0.84);
+  --logo-emboss-light: rgb(255 255 255 / 0.55);
+  --logo-emboss-dark: rgb(0 0 0 / 0.36);
+
+  --glass-bg-light: rgb(255 255 255 / 0.56);
+  --glass-bg-dark: rgb(255 255 255 / 0.14);
+  --glass-bg-solid-light: rgb(255 255 255 / 0.94);
+  --glass-bg-solid-dark: rgb(30 32 37 / 0.94);
+  --glass-border-light: rgb(255 255 255 / 0.74);
+  --glass-border-dark: rgb(255 255 255 / 0.24);
+  --glass-shadow-light: rgb(0 0 0 / 0.12);
+  --glass-shadow-dark: rgb(0 0 0 / 0.28);
+  --glass-text-light: rgb(18 18 22 / 0.9);
+  --glass-text-dark: rgb(255 255 255 / 0.94);
+  --glass-text-muted-light: rgb(18 18 22 / 0.58);
+  --glass-text-muted-dark: rgb(255 255 255 / 0.62);
+  --glass-text-sep-light: rgb(18 18 22 / 0.34);
+  --glass-text-sep-dark: rgb(255 255 255 / 0.36);
+
+  --dock-pill-bg-light: rgb(18 18 22 / 0.09);
+  --dock-pill-bg-dark: rgb(255 255 255 / 0.2);
+  --dock-mid-bg-light: rgb(18 18 22 / 0.06);
+  --dock-mid-bg-dark: rgb(255 255 255 / 0.11);
+  --dock-mid-ring-light: rgb(18 18 22 / 0.07);
+  --dock-mid-ring-dark: rgb(255 255 255 / 0.14);
+
+  --modal-bg-light: #ffffff;
+  --modal-bg-dark: #1c1e24;
+  --modal-text-light: #141518;
+  --modal-text-dark: rgb(255 255 255 / 0.94);
+  --modal-subtitle-light: rgb(0 0 0 / 0.5);
+  --modal-subtitle-dark: rgb(255 255 255 / 0.56);
+  --modal-body-light: rgb(0 0 0 / 0.82);
+  --modal-body-dark: rgb(255 255 255 / 0.8);
+  --modal-close-light: rgb(0 0 0 / 0.55);
+  --modal-close-dark: rgb(255 255 255 / 0.6);
+  --modal-close-hover-bg-light: rgb(0 0 0 / 0.06);
+  --modal-close-hover-bg-dark: rgb(255 255 255 / 0.1);
+  --modal-close-hover-text-light: rgb(0 0 0 / 0.9);
+  --modal-close-hover-text-dark: rgb(255 255 255 / 0.94);
+  --modal-close-outline-light: rgb(0 0 0 / 0.7);
+  --modal-close-outline-dark: rgb(255 255 255 / 0.75);
+  --scrollbar-thumb-light: rgb(18 18 22 / 0.32);
+  --scrollbar-thumb-dark: rgb(255 255 255 / 0.34);
+  --scrollbar-thumb-active-light: rgb(18 18 22 / 0.56);
+  --scrollbar-thumb-active-dark: rgb(255 255 255 / 0.58);
+
+  --shelf-bg: var(--shelf-bg-light);
+  --shelf-radial-start: var(--shelf-radial-start-light);
+  --shelf-radial-mid: var(--shelf-radial-mid-light);
+  --shelf-radial-end: var(--shelf-radial-end-light);
+  --text-primary: var(--text-primary-light);
+  --logo-color: var(--logo-color-light);
+  --logo-emboss: var(--logo-emboss-light);
+  --glass-bg: var(--glass-bg-light);
+  --glass-bg-solid: var(--glass-bg-solid-light);
+  --glass-border: var(--glass-border-light);
+  --glass-shadow: var(--glass-shadow-light);
+  --glass-text: var(--glass-text-light);
+  --glass-text-muted: var(--glass-text-muted-light);
+  --glass-text-sep: var(--glass-text-sep-light);
+  --dock-pill-bg: var(--dock-pill-bg-light);
+  --dock-mid-bg: var(--dock-mid-bg-light);
+  --dock-mid-ring: var(--dock-mid-ring-light);
+  --modal-bg: var(--modal-bg-light);
+  --modal-text: var(--modal-text-light);
+  --modal-subtitle: var(--modal-subtitle-light);
+  --modal-body: var(--modal-body-light);
+  --modal-close: var(--modal-close-light);
+  --modal-close-hover-bg: var(--modal-close-hover-bg-light);
+  --modal-close-hover-text: var(--modal-close-hover-text-light);
+  --modal-close-outline: var(--modal-close-outline-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-thumb-active: var(--scrollbar-thumb-active-light);
+
+  @media (prefers-color-scheme: dark) {
+    --shelf-bg: var(--shelf-bg-dark);
+    --shelf-radial-start: var(--shelf-radial-start-dark);
+    --shelf-radial-mid: var(--shelf-radial-mid-dark);
+    --shelf-radial-end: var(--shelf-radial-end-dark);
+    --text-primary: var(--text-primary-dark);
+    --logo-color: var(--logo-color-dark);
+    --logo-emboss: var(--logo-emboss-dark);
+    --glass-bg: var(--glass-bg-dark);
+    --glass-bg-solid: var(--glass-bg-solid-dark);
+    --glass-border: var(--glass-border-dark);
+    --glass-shadow: var(--glass-shadow-dark);
+    --glass-text: var(--glass-text-dark);
+    --glass-text-muted: var(--glass-text-muted-dark);
+    --glass-text-sep: var(--glass-text-sep-dark);
+    --dock-pill-bg: var(--dock-pill-bg-dark);
+    --dock-mid-bg: var(--dock-mid-bg-dark);
+    --dock-mid-ring: var(--dock-mid-ring-dark);
+    --modal-bg: var(--modal-bg-dark);
+    --modal-text: var(--modal-text-dark);
+    --modal-subtitle: var(--modal-subtitle-dark);
+    --modal-body: var(--modal-body-dark);
+    --modal-close: var(--modal-close-dark);
+    --modal-close-hover-bg: var(--modal-close-hover-bg-dark);
+    --modal-close-hover-text: var(--modal-close-hover-text-dark);
+    --modal-close-outline: var(--modal-close-outline-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-thumb-active: var(--scrollbar-thumb-active-dark);
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+    --shelf-bg: var(--shelf-bg-dark);
+    --shelf-radial-start: var(--shelf-radial-start-dark);
+    --shelf-radial-mid: var(--shelf-radial-mid-dark);
+    --shelf-radial-end: var(--shelf-radial-end-dark);
+    --text-primary: var(--text-primary-dark);
+    --logo-color: var(--logo-color-dark);
+    --logo-emboss: var(--logo-emboss-dark);
+    --glass-bg: var(--glass-bg-dark);
+    --glass-bg-solid: var(--glass-bg-solid-dark);
+    --glass-border: var(--glass-border-dark);
+    --glass-shadow: var(--glass-shadow-dark);
+    --glass-text: var(--glass-text-dark);
+    --glass-text-muted: var(--glass-text-muted-dark);
+    --glass-text-sep: var(--glass-text-sep-dark);
+    --dock-pill-bg: var(--dock-pill-bg-dark);
+    --dock-mid-bg: var(--dock-mid-bg-dark);
+    --dock-mid-ring: var(--dock-mid-ring-dark);
+    --modal-bg: var(--modal-bg-dark);
+    --modal-text: var(--modal-text-dark);
+    --modal-subtitle: var(--modal-subtitle-dark);
+    --modal-body: var(--modal-body-dark);
+    --modal-close: var(--modal-close-dark);
+    --modal-close-hover-bg: var(--modal-close-hover-bg-dark);
+    --modal-close-hover-text: var(--modal-close-hover-text-dark);
+    --modal-close-outline: var(--modal-close-outline-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-thumb-active: var(--scrollbar-thumb-active-dark);
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+    --shelf-bg: var(--shelf-bg-light);
+    --shelf-radial-start: var(--shelf-radial-start-light);
+    --shelf-radial-mid: var(--shelf-radial-mid-light);
+    --shelf-radial-end: var(--shelf-radial-end-light);
+    --text-primary: var(--text-primary-light);
+    --logo-color: var(--logo-color-light);
+    --logo-emboss: var(--logo-emboss-light);
+    --glass-bg: var(--glass-bg-light);
+    --glass-bg-solid: var(--glass-bg-solid-light);
+    --glass-border: var(--glass-border-light);
+    --glass-shadow: var(--glass-shadow-light);
+    --glass-text: var(--glass-text-light);
+    --glass-text-muted: var(--glass-text-muted-light);
+    --glass-text-sep: var(--glass-text-sep-light);
+    --dock-pill-bg: var(--dock-pill-bg-light);
+    --dock-mid-bg: var(--dock-mid-bg-light);
+    --dock-mid-ring: var(--dock-mid-ring-light);
+    --modal-bg: var(--modal-bg-light);
+    --modal-text: var(--modal-text-light);
+    --modal-subtitle: var(--modal-subtitle-light);
+    --modal-body: var(--modal-body-light);
+    --modal-close: var(--modal-close-light);
+    --modal-close-hover-bg: var(--modal-close-hover-bg-light);
+    --modal-close-hover-text: var(--modal-close-hover-text-light);
+    --modal-close-outline: var(--modal-close-outline-light);
+    --scrollbar-thumb: var(--scrollbar-thumb-light);
+    --scrollbar-thumb-active: var(--scrollbar-thumb-active-light);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --shelf-bg: light-dark(var(--shelf-bg-light), var(--shelf-bg-dark));
+    --shelf-radial-start: light-dark(
+      var(--shelf-radial-start-light),
+      var(--shelf-radial-start-dark)
+    );
+    --shelf-radial-mid: light-dark(var(--shelf-radial-mid-light), var(--shelf-radial-mid-dark));
+    --shelf-radial-end: light-dark(var(--shelf-radial-end-light), var(--shelf-radial-end-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --logo-color: light-dark(var(--logo-color-light), var(--logo-color-dark));
+    --logo-emboss: light-dark(var(--logo-emboss-light), var(--logo-emboss-dark));
+    --glass-bg: light-dark(var(--glass-bg-light), var(--glass-bg-dark));
+    --glass-bg-solid: light-dark(var(--glass-bg-solid-light), var(--glass-bg-solid-dark));
+    --glass-border: light-dark(var(--glass-border-light), var(--glass-border-dark));
+    --glass-shadow: light-dark(var(--glass-shadow-light), var(--glass-shadow-dark));
+    --glass-text: light-dark(var(--glass-text-light), var(--glass-text-dark));
+    --glass-text-muted: light-dark(var(--glass-text-muted-light), var(--glass-text-muted-dark));
+    --glass-text-sep: light-dark(var(--glass-text-sep-light), var(--glass-text-sep-dark));
+    --dock-pill-bg: light-dark(var(--dock-pill-bg-light), var(--dock-pill-bg-dark));
+    --dock-mid-bg: light-dark(var(--dock-mid-bg-light), var(--dock-mid-bg-dark));
+    --dock-mid-ring: light-dark(var(--dock-mid-ring-light), var(--dock-mid-ring-dark));
+    --modal-bg: light-dark(var(--modal-bg-light), var(--modal-bg-dark));
+    --modal-text: light-dark(var(--modal-text-light), var(--modal-text-dark));
+    --modal-subtitle: light-dark(var(--modal-subtitle-light), var(--modal-subtitle-dark));
+    --modal-body: light-dark(var(--modal-body-light), var(--modal-body-dark));
+    --modal-close: light-dark(var(--modal-close-light), var(--modal-close-dark));
+    --modal-close-hover-bg: light-dark(
+      var(--modal-close-hover-bg-light),
+      var(--modal-close-hover-bg-dark)
+    );
+    --modal-close-hover-text: light-dark(
+      var(--modal-close-hover-text-light),
+      var(--modal-close-hover-text-dark)
+    );
+    --modal-close-outline: light-dark(
+      var(--modal-close-outline-light),
+      var(--modal-close-outline-dark)
+    );
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+    --scrollbar-thumb-active: light-dark(
+      var(--scrollbar-thumb-active-light),
+      var(--scrollbar-thumb-active-dark)
+    );
+  }
 }
 
 html,
@@ -42,7 +267,7 @@ html:has([data-viewport-lock='true']) body {
 
 body {
   margin: 0;
-  color: #141518;
+  color: var(--text-primary);
   font-family:
     'HONORSansCN', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
     'PingFang SC', 'Helvetica Neue', sans-serif;
@@ -63,16 +288,17 @@ body {
 }
 
 .liquid-glass-chip {
-  background: rgb(255 255 255 / 0.56);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgb(255 255 255 / 0.72);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  border: 1px solid var(--glass-border);
+  color: var(--glass-text);
+  box-shadow: 0 8px 24px var(--glass-shadow);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-chip {
-    background: rgb(255 255 255 / 0.94);
+    background: var(--glass-bg-solid);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -432,5 +658,83 @@ dialog.app-modal::backdrop {
     animation-range:
       0px var(--scroll-fade-size),
       calc(100% - var(--scroll-fade-size)) 100%;
+  }
+}
+
+/* Hide native scrollbar when replaced by OverlayScrollArea */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Custom macOS-style overlay scrollbar: hidden by default, fades in on scroll */
+@layer components {
+  .overlay-scrollbar-track {
+    position: absolute;
+    top: 6px;
+    right: 2px;
+    bottom: 6px;
+    z-index: 20;
+    width: 12px;
+    pointer-events: none;
+    opacity: 0;
+    user-select: none;
+    touch-action: none;
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .overlay-scrollbar-track[data-scrollable='true'][data-visible='true'] {
+    opacity: 1;
+    pointer-events: auto;
+    transition-duration: 120ms;
+  }
+
+  @media (pointer: coarse) {
+    .overlay-scrollbar-track[data-scrollable='true'][data-visible='true'] {
+      pointer-events: none;
+    }
+  }
+
+  .overlay-scrollbar-thumb {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    width: 4px;
+    border-radius: 9999px;
+    background-color: var(--overlay-scrollbar-thumb, var(--scrollbar-thumb));
+    transition:
+      width 140ms ease,
+      background-color 140ms ease;
+    will-change: transform;
+  }
+
+  @media (hover: hover) {
+    .overlay-scrollbar-track[data-visible='true']:hover .overlay-scrollbar-thumb {
+      width: 6px;
+      background-color: var(--overlay-scrollbar-thumb-active, var(--scrollbar-thumb-active));
+    }
+  }
+
+  .overlay-scrollbar-track[data-dragging='true'] .overlay-scrollbar-thumb {
+    width: 6px;
+    background-color: var(--overlay-scrollbar-thumb-active, var(--scrollbar-thumb-active));
+  }
+
+  @media (prefers-contrast: more) {
+    .overlay-scrollbar-thumb {
+      width: 6px;
+      background-color: var(--overlay-scrollbar-thumb-hc, currentColor);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overlay-scrollbar-track,
+    .overlay-scrollbar-thumb {
+      transition: none;
+    }
   }
 }

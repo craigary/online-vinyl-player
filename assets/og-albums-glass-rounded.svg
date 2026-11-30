@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
+  <defs>
+    <!-- Deep studio dark background -->
+    <radialGradient id="dark-bg" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#171923"/>
+      <stop offset="65%" stop-color="#0E1016"/>
+      <stop offset="100%" stop-color="#090A0F"/>
+    </radialGradient>
+
+    <!-- Soft ambient color glow behind the frosted glass sleeves -->
+    <filter id="ambient-blur" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="830">
+      <feGaussianBlur stdDeviation="72"/>
+    </filter>
+
+    <!-- Frosted glass top-down white light frost -->
+    <linearGradient id="glass-frost" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Subtle glass edge highlight -->
+    <linearGradient id="glass-rim-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.7"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-4" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#D88E72" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D88E72" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="glass-right-4" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#D88E72" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D88E72" stop-opacity="0.08"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-3" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#2B87A3" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#2B87A3" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="glass-right-3" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#2B87A3" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#2B87A3" stop-opacity="0.12"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-2" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#4F6BB8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#4F6BB8" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="glass-right-2" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#4F6BB8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#4F6BB8" stop-opacity="0.14"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-1" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#D13B3F" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#D13B3F" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="glass-right-1" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#D13B3F" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#D13B3F" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark background layer (hide or recolor as needed) -->
+  <g id="background">
+    <rect width="1200" height="630" fill="url(#dark-bg)"/>
+  </g>
+
+  <!-- Symmetric ambient color glow behind the frosted glass sleeves -->
+  <g id="ambient-glow" filter="url(#ambient-blur)">
+    <ellipse cx="600" cy="315" rx="170" ry="155" fill="#D13B3F" fill-opacity="0.34"/>
+    <ellipse cx="380" cy="315" rx="180" ry="145" fill="#4F6BB8" fill-opacity="0.28"/>
+    <ellipse cx="820" cy="315" rx="180" ry="145" fill="#4F6BB8" fill-opacity="0.28"/>
+    <ellipse cx="180" cy="315" rx="160" ry="130" fill="#2B87A3" fill-opacity="0.24"/>
+    <ellipse cx="1020" cy="315" rx="160" ry="130" fill="#2B87A3" fill-opacity="0.24"/>
+  </g>
+
+  <!-- Symmetric frosted-glass vinyl album shelf (rounded corners) -->
+  <g id="vinyl-shelf">
+    <g id="album-left-4">
+      <path d="M 69.05 137.38 L 295.66 179.61 Q 305.66 181.48 305.66 196.31 L 305.66 433.69 Q 305.66 448.52 295.66 450.39 L 69.05 492.62 Z" fill="url(#glass-left-4)"/>
+      <path d="M 69.05 137.38 L 295.66 179.61 Q 305.66 181.48 305.66 196.31 L 305.66 433.69 Q 305.66 448.52 295.66 450.39 L 69.05 492.62 Z" fill="url(#glass-frost)"/>
+      <path d="M 69.05 137.38 L 295.66 179.61 Q 305.66 181.48 305.66 196.31 L 305.66 433.69 Q 305.66 448.52 295.66 450.39 L 69.05 492.62 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.24" stroke-width="1"/>
+      <path d="M 63.26 138 L 69.55 137.38 L 69.55 492.62 L 63.26 492 Q 59.78 491.66 59.78 485.77 L 59.78 144.23 Q 59.78 138.34 63.26 138 Z" fill="#E2A086" fill-opacity="0.44"/>
+      <path d="M 63.26 138 L 69.55 137.38 L 69.55 492.62 L 63.26 492 Q 59.78 491.66 59.78 485.77 L 59.78 144.23 Q 59.78 138.34 63.26 138 Z" fill="url(#glass-frost)"/>
+      <line x1="69.55" y1="138.37" x2="69.55" y2="491.63" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-right-4">
+      <path d="M 1130.95 137.38 L 904.34 179.61 Q 894.34 181.48 894.34 196.31 L 894.34 433.69 Q 894.34 448.52 904.34 450.39 L 1130.95 492.62 Z" fill="url(#glass-right-4)"/>
+      <path d="M 1130.95 137.38 L 904.34 179.61 Q 894.34 181.48 894.34 196.31 L 894.34 433.69 Q 894.34 448.52 904.34 450.39 L 1130.95 492.62 Z" fill="url(#glass-frost)"/>
+      <path d="M 1130.95 137.38 L 904.34 179.61 Q 894.34 181.48 894.34 196.31 L 894.34 433.69 Q 894.34 448.52 904.34 450.39 L 1130.95 492.62 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.24" stroke-width="1"/>
+      <path d="M 1136.74 138 L 1130.45 137.38 L 1130.45 492.62 L 1136.74 492 Q 1140.22 491.66 1140.22 485.77 L 1140.22 144.23 Q 1140.22 138.34 1136.74 138 Z" fill="#E2A086" fill-opacity="0.44"/>
+      <path d="M 1136.74 138 L 1130.45 137.38 L 1130.45 492.62 L 1136.74 492 Q 1140.22 491.66 1140.22 485.77 L 1140.22 144.23 Q 1140.22 138.34 1136.74 138 Z" fill="url(#glass-frost)"/>
+      <line x1="1130.45" y1="138.37" x2="1130.45" y2="491.63" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-left-3">
+      <path d="M 201.81 136.7 L 391.25 179.59 Q 399.57 181.48 399.57 196.32 L 399.57 433.68 Q 399.57 448.52 391.25 450.41 L 201.81 493.3 Z" fill="url(#glass-left-3)"/>
+      <path d="M 201.81 136.7 L 391.25 179.59 Q 399.57 181.48 399.57 196.32 L 399.57 433.68 Q 399.57 448.52 391.25 450.41 L 201.81 493.3 Z" fill="url(#glass-frost)"/>
+      <path d="M 201.81 136.7 L 391.25 179.59 Q 399.57 181.48 399.57 196.32 L 399.57 433.68 Q 399.57 448.52 391.25 450.41 L 201.81 493.3 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.32" stroke-width="1"/>
+      <path d="M 195.34 137.29 L 202.31 136.7 L 202.31 493.3 L 195.34 492.71 Q 191.49 492.39 191.49 486.48 L 191.49 143.52 Q 191.49 137.61 195.34 137.29 Z" fill="#48A7C4" fill-opacity="0.58"/>
+      <path d="M 195.34 137.29 L 202.31 136.7 L 202.31 493.3 L 195.34 492.71 Q 191.49 492.39 191.49 486.48 L 191.49 143.52 Q 191.49 137.61 195.34 137.29 Z" fill="url(#glass-frost)"/>
+      <line x1="202.31" y1="137.69" x2="202.31" y2="492.31" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-right-3">
+      <path d="M 998.19 136.7 L 808.75 179.59 Q 800.43 181.48 800.43 196.32 L 800.43 433.68 Q 800.43 448.52 808.75 450.41 L 998.19 493.3 Z" fill="url(#glass-right-3)"/>
+      <path d="M 998.19 136.7 L 808.75 179.59 Q 800.43 181.48 800.43 196.32 L 800.43 433.68 Q 800.43 448.52 808.75 450.41 L 998.19 493.3 Z" fill="url(#glass-frost)"/>
+      <path d="M 998.19 136.7 L 808.75 179.59 Q 800.43 181.48 800.43 196.32 L 800.43 433.68 Q 800.43 448.52 808.75 450.41 L 998.19 493.3 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.32" stroke-width="1"/>
+      <path d="M 1004.66 137.29 L 997.69 136.7 L 997.69 493.3 L 1004.66 492.71 Q 1008.51 492.39 1008.51 486.48 L 1008.51 143.52 Q 1008.51 137.61 1004.66 137.29 Z" fill="#48A7C4" fill-opacity="0.58"/>
+      <path d="M 1004.66 137.29 L 997.69 136.7 L 997.69 493.3 L 1004.66 492.71 Q 1008.51 492.39 1008.51 486.48 L 1008.51 143.52 Q 1008.51 137.61 1004.66 137.29 Z" fill="url(#glass-frost)"/>
+      <line x1="997.69" y1="137.69" x2="997.69" y2="492.31" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-left-2">
+      <path d="M 335.69 136.05 L 480.76 179.87 Q 487.09 181.78 487.09 196.59 L 487.09 433.41 Q 487.09 448.22 480.76 450.13 L 335.69 493.95 Z" fill="url(#glass-left-2)"/>
+      <path d="M 335.69 136.05 L 480.76 179.87 Q 487.09 181.78 487.09 196.59 L 487.09 433.41 Q 487.09 448.22 480.76 450.13 L 335.69 493.95 Z" fill="url(#glass-frost)"/>
+      <path d="M 335.69 136.05 L 480.76 179.87 Q 487.09 181.78 487.09 196.59 L 487.09 433.41 Q 487.09 448.22 480.76 450.13 L 335.69 493.95 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.38" stroke-width="1"/>
+      <path d="M 328.47 136.55 L 336.19 136.05 L 336.19 493.95 L 328.47 493.45 Q 324.19 493.17 324.19 487.23 L 324.19 142.77 Q 324.19 136.83 328.47 136.55 Z" fill="#6F8CE0" fill-opacity="0.66"/>
+      <path d="M 328.47 136.55 L 336.19 136.05 L 336.19 493.95 L 328.47 493.45 Q 324.19 493.17 324.19 487.23 L 324.19 142.77 Q 324.19 136.83 328.47 136.55 Z" fill="url(#glass-frost)"/>
+      <line x1="336.19" y1="137.04" x2="336.19" y2="492.96" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-right-2">
+      <path d="M 864.31 136.05 L 719.24 179.87 Q 712.91 181.78 712.91 196.59 L 712.91 433.41 Q 712.91 448.22 719.24 450.13 L 864.31 493.95 Z" fill="url(#glass-right-2)"/>
+      <path d="M 864.31 136.05 L 719.24 179.87 Q 712.91 181.78 712.91 196.59 L 712.91 433.41 Q 712.91 448.22 719.24 450.13 L 864.31 493.95 Z" fill="url(#glass-frost)"/>
+      <path d="M 864.31 136.05 L 719.24 179.87 Q 712.91 181.78 712.91 196.59 L 712.91 433.41 Q 712.91 448.22 719.24 450.13 L 864.31 493.95 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.38" stroke-width="1"/>
+      <path d="M 871.53 136.55 L 863.81 136.05 L 863.81 493.95 L 871.53 493.45 Q 875.81 493.17 875.81 487.23 L 875.81 142.77 Q 875.81 136.83 871.53 136.55 Z" fill="#6F8CE0" fill-opacity="0.66"/>
+      <path d="M 871.53 136.55 L 863.81 136.05 L 863.81 493.95 L 871.53 493.45 Q 875.81 493.17 875.81 487.23 L 875.81 142.77 Q 875.81 136.83 871.53 136.55 Z" fill="url(#glass-frost)"/>
+      <line x1="863.81" y1="137.04" x2="863.81" y2="492.96" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-left-1">
+      <path d="M 470.67 135.46 L 557.48 180.48 Q 561.23 182.44 561.23 197.17 L 561.23 432.83 Q 561.23 447.56 557.48 449.52 L 470.67 494.54 Z" fill="url(#glass-left-1)"/>
+      <path d="M 470.67 135.46 L 557.48 180.48 Q 561.23 182.44 561.23 197.17 L 561.23 432.83 Q 561.23 447.56 557.48 449.52 L 470.67 494.54 Z" fill="url(#glass-frost)"/>
+      <path d="M 470.67 135.46 L 557.48 180.48 Q 561.23 182.44 561.23 197.17 L 561.23 432.83 Q 561.23 447.56 557.48 449.52 L 470.67 494.54 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.48" stroke-width="1"/>
+      <path d="M 462.66 135.8 L 471.17 135.46 L 471.17 494.54 L 462.66 494.2 Q 457.95 494.01 457.95 488.04 L 457.95 141.96 Q 457.95 135.99 462.66 135.8 Z" fill="#E8565A" fill-opacity="0.78"/>
+      <path d="M 462.66 135.8 L 471.17 135.46 L 471.17 494.54 L 462.66 494.2 Q 457.95 494.01 457.95 488.04 L 457.95 141.96 Q 457.95 135.99 462.66 135.8 Z" fill="url(#glass-frost)"/>
+      <line x1="471.17" y1="136.45" x2="471.17" y2="493.55" stroke="#FFFFFF" stroke-opacity="0.53" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-right-1">
+      <path d="M 729.33 135.46 L 642.52 180.48 Q 638.77 182.44 638.77 197.17 L 638.77 432.83 Q 638.77 447.56 642.52 449.52 L 729.33 494.54 Z" fill="url(#glass-right-1)"/>
+      <path d="M 729.33 135.46 L 642.52 180.48 Q 638.77 182.44 638.77 197.17 L 638.77 432.83 Q 638.77 447.56 642.52 449.52 L 729.33 494.54 Z" fill="url(#glass-frost)"/>
+      <path d="M 729.33 135.46 L 642.52 180.48 Q 638.77 182.44 638.77 197.17 L 638.77 432.83 Q 638.77 447.56 642.52 449.52 L 729.33 494.54 Z" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.48" stroke-width="1"/>
+      <path d="M 737.34 135.8 L 728.83 135.46 L 728.83 494.54 L 737.34 494.2 Q 742.05 494.01 742.05 488.04 L 742.05 141.96 Q 742.05 135.99 737.34 135.8 Z" fill="#E8565A" fill-opacity="0.78"/>
+      <path d="M 737.34 135.8 L 728.83 135.46 L 728.83 494.54 L 737.34 494.2 Q 742.05 494.01 742.05 488.04 L 742.05 141.96 Q 742.05 135.99 737.34 135.8 Z" fill="url(#glass-frost)"/>
+      <line x1="728.83" y1="136.45" x2="728.83" y2="493.55" stroke="#FFFFFF" stroke-opacity="0.53" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="album-center">
+      <rect x="593" y="135" width="14" height="360" rx="5" fill="#D6A4AC" fill-opacity="0.88"/>
+      <rect x="593" y="135" width="14" height="360" rx="5" fill="url(#glass-frost)"/>
+      <rect x="593.5" y="135.5" width="13" height="359" rx="4.5" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.55" stroke-width="1"/>
+    </g>
+  </g>
+</svg>

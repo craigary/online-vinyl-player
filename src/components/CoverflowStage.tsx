@@ -34,6 +34,7 @@ import {
   preloadAllAlbumCovers,
   saveShelfBeforeAlbumOpen,
 } from '#/lib/catalog'
+import { syncHomeThemeColor, useColorScheme } from '#/lib/colorScheme'
 import {
   getScreenOrientationAngle,
   mapGyroDeltaToScreenTilt,
@@ -85,6 +86,7 @@ let hasClientHydrated = false
 
 export function CoverflowStage() {
   const navigate = useNavigate()
+  const { isDark } = useColorScheme()
   const stageRef = useRef<HTMLDivElement>(null)
   const wheelTimerRef = useRef<number | null>(null)
   const lastDragDistanceRef = useRef(0)
@@ -608,6 +610,9 @@ export function CoverflowStage() {
     }
 
     const handleWheel = (event: WheelEvent) => {
+      if (document.querySelector('dialog:modal')) {
+        return
+      }
       event.preventDefault()
 
       const rawDelta =
@@ -654,6 +659,9 @@ export function CoverflowStage() {
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog:modal')) {
+        return
+      }
       const currentTarget = physicsRef.current.target ?? Math.round(physicsRef.current.offset)
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
         event.preventDefault()
@@ -675,6 +683,9 @@ export function CoverflowStage() {
   }, [maxIndex, snapToIndex])
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (document.querySelector('dialog:modal')) {
+      return
+    }
     if (event.button !== 0 && event.pointerType === 'mouse') {
       return
     }
@@ -891,6 +902,10 @@ export function CoverflowStage() {
     }
   }, [hasFromPlayerFade, reducedMotion, scheduleTick])
 
+  useEffect(() => {
+    syncHomeThemeColor(isDark)
+  }, [isDark])
+
   const activeAlbum = albums[activeIndex]
 
   return (
@@ -913,22 +928,9 @@ export function CoverflowStage() {
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 88% 76% at 50% 48%, #f2f2f4 0%, #e4e5e9 58%, #d2d4da 100%)',
+            'radial-gradient(ellipse 88% 76% at 50% 48%, var(--shelf-radial-start) 0%, var(--shelf-radial-mid) 58%, var(--shelf-radial-end) 100%)',
         }}
       />
-
-      {/* Subtle ambient tint from centered album */}
-      {activeAlbum ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 transition-colors duration-700"
-          style={{
-            background: `radial-gradient(circle at ${
-              orientation === 'landscape' ? '50% 50%' : '50% 44%'
-            }, ${activeAlbum.theme.dominant}1a 0%, transparent 62%)`,
-          }}
-        />
-      ) : null}
 
       {/* Fine paper / photographic grain texture */}
       <div aria-hidden="true" className="vinyl-grain-overlay pointer-events-none fixed inset-0" />
@@ -1060,14 +1062,18 @@ export function CoverflowStage() {
       {activeAlbum && isViewportReady ? (
         <div
           aria-live="polite"
-          className={`liquid-glass-chip pointer-events-none fixed z-20 max-w-[calc(100vw-32px)] truncate rounded-full px-3.5 py-1 text-xs font-medium tracking-wide text-neutral-900 ${
+          className={`liquid-glass-chip pointer-events-none fixed z-20 truncate rounded-full px-3.5 py-1 text-xs font-medium tracking-wide transition-colors duration-300 ${
             orientation === 'landscape'
-              ? 'bottom-4 left-1/2 -translate-x-1/2'
-              : 'top-[max(16px,env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2'
+              ? 'bottom-4 left-1/2 max-w-[calc(100vw-32px)] -translate-x-1/2'
+              : 'top-[max(16px,env(safe-area-inset-top,0px))] left-1/2 max-w-[calc(100vw-140px)] -translate-x-1/2'
           }`}
         >
-          <span className="text-neutral-600 tabular-nums">{activeAlbum.releaseDate}</span>
-          <span className="mx-1.5 text-neutral-400">·</span>
+          <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
+            {activeAlbum.releaseDate}
+          </span>
+          <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
+            ·
+          </span>
           <span>{activeAlbum.title}</span>
         </div>
       ) : null}

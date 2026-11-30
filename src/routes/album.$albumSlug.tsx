@@ -1,7 +1,15 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { Modal } from '#/components/Modal'
+import { OverlayScrollArea } from '#/components/OverlayScrollArea'
 import {
   cancelAlbumTransition,
   completeAlbumTransitionSetup,
@@ -23,9 +31,11 @@ import {
   formatAlbumDuration,
   formatReleaseDate,
   formatTrackDuration,
+  getAlbumOgUrl,
   getMediaUrl,
   getOptimizedCoverUrl,
   getSavedShelfOffset,
+  getTrackOgUrl,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
   markCoverUrlLoaded,
@@ -36,26 +46,63 @@ import {
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
+interface AlbumRouteSearch {
+  track?: string
+}
+
 export const Route = createFileRoute('/album/$albumSlug')({
-  loader: ({ params }) => {
+  validateSearch: (search): AlbumRouteSearch => ({
+    track: typeof search.track === 'string' && search.track.length > 0 ? search.track : undefined,
+  }),
+  loaderDeps: ({ search }) => ({
+    track: search.track,
+  }),
+  loader: ({ params, deps }) => {
     const album = albumMap.get(params.albumSlug)
     if (!album) {
       throw notFound()
     }
-    return { album }
+    const sharedTrack = deps.track
+      ? (album.tracks.find((track) => track.id === deps.track) ?? null)
+      : null
+    return { album, sharedTrack }
   },
   head: ({ loaderData }) => {
     const siteTitle = `${catalog.artist.name} FM`
     if (!loaderData) {
       return { meta: [{ title: siteTitle }] }
     }
-    const { album } = loaderData
+    const { album, sharedTrack } = loaderData
+    const releaseYear = album.releaseDate.slice(0, 4)
+
+    if (sharedTrack) {
+      const pageTitle = `${sharedTrack.title} · ${album.title} · ${siteTitle}`
+      const description = `${album.title} · ${releaseYear} · ${formatTrackDuration(sharedTrack.duration)}`
+      const ogImage = getTrackOgUrl(sharedTrack.id)
+      return {
+        meta: [
+          { title: pageTitle },
+          { name: 'theme-color', content: album.theme.dominant },
+          { name: 'description', content: description },
+          { property: 'og:title', content: pageTitle },
+          { property: 'og:description', content: description },
+          ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
+        ],
+      }
+    }
+
+    const totalDuration = album.tracks.reduce((sum, track) => sum + track.duration, 0)
     const pageTitle = `${album.title} · ${siteTitle}`
+    const description = `${releaseYear} · ${album.tracks.length} 首 · ${formatAlbumDuration(totalDuration)}`
+    const ogImage = getAlbumOgUrl(album.slug)
     return {
       meta: [
         { title: pageTitle },
         { name: 'theme-color', content: album.theme.dominant },
+        { name: 'description', content: description },
         { property: 'og:title', content: pageTitle },
+        { property: 'og:description', content: description },
+        ...(ogImage ? [{ property: 'og:image', content: ogImage }] : []),
       ],
     }
   },
@@ -64,14 +111,17 @@ export const Route = createFileRoute('/album/$albumSlug')({
 
 function AlbumDetailPage() {
   const { album } = Route.useLoaderData()
+  const { track: sharedTrackParam } = Route.useSearch()
   const navigate = useNavigate()
   const player = useAudioPlayerMeta()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const coverButtonRef = useRef<HTMLButtonElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const descriptionRef = useRef<HTMLParagraphElement>(null)
+  const highlightedTrackRef = useRef<HTMLLIElement>(null)
   const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false)
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
+  const [dismissedSharedKey, setDismissedSharedKey] = useState<string | null>(null)
 
   const [hasIncomingTransition] = useState(() => {
     const tr = getActiveAlbumTransition()
@@ -96,6 +146,14 @@ function AlbumDetailPage() {
 
   const isPlayingThisAlbum = player.albumSlug === album.slug
   const isActivelyPlayingThisAlbum = isPlayingThisAlbum && player.isPlaying
+  const sharedTrack = sharedTrackParam
+    ? (album.tracks.find((track) => track.id === sharedTrackParam) ?? null)
+    : null
+  const sharedTrackKey = sharedTrack ? `${album.slug}:${sharedTrack.id}` : null
+  const highlightedTrack = sharedTrack && sharedTrackKey !== dismissedSharedKey ? sharedTrack : null
+  const isActivelyPlayingTarget = highlightedTrack
+    ? isActivelyPlayingThisAlbum && player.trackId === highlightedTrack.id
+    : isActivelyPlayingThisAlbum
   const albumDescription = album.description.trim()
   const albumDescriptionParagraphs = albumDescription
     ? albumDescription
@@ -105,6 +163,7 @@ function AlbumDetailPage() {
         .filter(Boolean)
     : []
   const releaseYearMatch = album.releaseDate.match(/^(\d{4})/)
+  const releaseYear = releaseYearMatch ? releaseYearMatch[1] : album.releaseDate
   const albumModalSubtitle = releaseYearMatch
     ? `${catalog.artist.name} · ${releaseYearMatch[1]}年`
     : catalog.artist.name
@@ -189,9 +248,21 @@ function AlbumDetailPage() {
   const playButtonColor = album.theme.dominant
   const rowHoverClass = album.theme.isDark ? 'hover:bg-white/8' : 'hover:bg-black/6'
   const activeRowBg = album.theme.isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(18, 18, 22, 0.07)'
+  const sharedRowBg = album.theme.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(18, 18, 22, 0.1)'
+  const sharedRowRing = album.theme.isDark
+    ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.22)'
+    : 'inset 0 0 0 1px rgba(18, 18, 22, 0.16)'
+  const overlayScrollbarStyle = {
+    '--overlay-scrollbar-thumb': album.theme.isDark
+      ? 'rgba(255, 255, 255, 0.36)'
+      : 'rgba(18, 18, 22, 0.3)',
+    '--overlay-scrollbar-thumb-active': album.theme.isDark
+      ? 'rgba(255, 255, 255, 0.6)'
+      : 'rgba(18, 18, 22, 0.54)',
+  } as CSSProperties
   const playButtonContent = (
     <>
-      {isActivelyPlayingThisAlbum ? (
+      {isActivelyPlayingTarget ? (
         <svg
           aria-hidden="true"
           className="h-3.5 w-3.5 shrink-0"
@@ -211,11 +282,20 @@ function AlbumDetailPage() {
           <path d="M4.2 2.75a1.1 1.1 0 0 1 1.65-.95l7.55 4.4a1.1 1.1 0 0 1 0 1.9l-7.55 4.4a1.1 1.1 0 0 1-1.65-.95V2.75Z" />
         </svg>
       )}
-      <span>{isActivelyPlayingThisAlbum ? '暂停' : '播放'}</span>
+      <span>{isActivelyPlayingTarget ? '暂停' : '播放'}</span>
     </>
   )
 
   const handlePlayAlbum = useCallback(() => {
+    if (highlightedTrack) {
+      setDismissedSharedKey(sharedTrackKey)
+      if (isPlayingThisAlbum && player.trackId === highlightedTrack.id) {
+        togglePlayPause()
+      } else {
+        playTrack(album, highlightedTrack)
+      }
+      return
+    }
     if (isPlayingThisAlbum) {
       togglePlayPause()
       return
@@ -224,17 +304,20 @@ function AlbumDetailPage() {
     if (firstTrack) {
       playTrack(album, firstTrack)
     }
-  }, [album, isPlayingThisAlbum])
+  }, [album, highlightedTrack, isPlayingThisAlbum, player.trackId, sharedTrackKey])
 
   const handleSelectTrack = useCallback(
     (track: Track) => {
+      if (sharedTrackKey) {
+        setDismissedSharedKey(sharedTrackKey)
+      }
       if (isPlayingThisAlbum && player.trackId === track.id) {
         togglePlayPause()
       } else {
         playTrack(album, track)
       }
     },
-    [album, isPlayingThisAlbum, player.trackId]
+    [album, isPlayingThisAlbum, player.trackId, sharedTrackKey]
   )
 
   const returnToCoverflow = useCallback(() => {
@@ -422,6 +505,22 @@ function AlbumDetailPage() {
     }
   }, [album.slug])
 
+  useEffect(() => {
+    if (!sharedTrack || typeof window === 'undefined') {
+      return
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      highlightedTrackRef.current?.scrollIntoView({
+        block: 'center',
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(rafId)
+    }
+  }, [album.slug, sharedTrack])
+
   useIsomorphicLayoutEffect(() => {
     const el = descriptionRef.current
     if (!el || !albumDescription) {
@@ -486,7 +585,7 @@ function AlbumDetailPage() {
         color: textColor,
       }}
     >
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-3.5 pt-[max(32px,env(safe-area-inset-top,0px))] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-3.5 pt-[calc(max(16px,env(safe-area-inset-top,0px))+52px)] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
         <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:w-[42%]">
           <button
@@ -599,7 +698,7 @@ function AlbumDetailPage() {
                 {album.title}
               </h1>
               <span className="shrink-0 text-sm tabular-nums" style={{ color: mutedColor }}>
-                {album.releaseDate}
+                {releaseYear}
               </span>
             </div>
 
@@ -654,7 +753,10 @@ function AlbumDetailPage() {
             ) : null}
           </header>
 
-          <div className="min-h-0 flex-1 landscape:scroll-fade-y landscape:overflow-y-auto landscape:pr-2">
+          <OverlayScrollArea
+            style={overlayScrollbarStyle}
+            viewportClassName="landscape:scroll-fade-y landscape:overflow-y-auto landscape:pr-2"
+          >
             {discRevealGroups.map((group, groupIdx) => (
               <div className="track-disc-group" key={group.discNumber}>
                 {hasMultipleDiscs ? (
@@ -683,15 +785,20 @@ function AlbumDetailPage() {
                   {group.tracks.map(({ track, revealIndex }, idx) => {
                     const isCurrentTrack = isPlayingThisAlbum && player.trackId === track.id
                     const isTrackPlaying = isCurrentTrack && player.isPlaying
+                    const isSharedHighlight = Boolean(
+                      highlightedTrack && highlightedTrack.id === track.id && !isCurrentTrack
+                    )
+                    const isRowHighlighted = isCurrentTrack || isSharedHighlight
                     const showTopDivider = idx > 0 || !hasMultipleDiscs
                     const showBottomDivider =
                       groupIdx === discRevealGroups.length - 1 && idx === group.tracks.length - 1
                     return (
                       <li
                         className="album-reveal track-row"
-                        data-active={isCurrentTrack || undefined}
+                        data-active={isRowHighlighted || undefined}
                         data-entered={isContentEntered}
                         key={track.id}
+                        ref={sharedTrack?.id === track.id ? highlightedTrackRef : undefined}
                         style={revealDelay(
                           trackRevealBaseMs +
                             Math.min(revealIndex, maxStaggerIndex) * trackRevealStepMs
@@ -709,13 +816,18 @@ function AlbumDetailPage() {
                           onClick={() => handleSelectTrack(track)}
                           style={{
                             outlineColor: textColor,
-                            backgroundColor: isCurrentTrack ? activeRowBg : undefined,
+                            backgroundColor: isSharedHighlight
+                              ? sharedRowBg
+                              : isCurrentTrack
+                                ? activeRowBg
+                                : undefined,
+                            boxShadow: isSharedHighlight ? sharedRowRing : undefined,
                           }}
                           type="button"
                         >
                           <span
                             className="flex w-6 shrink-0 items-center justify-start text-sm tabular-nums"
-                            style={{ color: isCurrentTrack ? textColor : mutedColor }}
+                            style={{ color: isRowHighlighted ? textColor : mutedColor }}
                           >
                             {isCurrentTrack ? (
                               <span
@@ -776,7 +888,7 @@ function AlbumDetailPage() {
                 {album.tracks.length} 首歌曲、{formattedTotalDuration}
               </p>
             </footer>
-          </div>
+          </OverlayScrollArea>
         </section>
       </div>
       <Modal

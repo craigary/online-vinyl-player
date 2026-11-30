@@ -1,5 +1,7 @@
 import { type DialogHTMLAttributes, type ReactNode, useEffect, useId, useRef } from 'react'
 
+import { OverlayScrollArea } from '#/components/OverlayScrollArea'
+
 export interface ModalProps {
   open: boolean
   onClose: () => void
@@ -188,14 +190,14 @@ export function Modal({
     <dialog
       aria-label={title ? undefined : ariaLabel}
       aria-labelledby={title ? titleId : undefined}
-      className={`app-modal m-auto max-h-[min(82dvh,720px)] w-[min(calc(100vw-2rem),680px)] max-w-none flex-col overflow-hidden rounded-[20px] border-0 bg-white p-0 text-[#141518] shadow-[0_24px_80px_rgba(0,0,0,0.38)] ${className}`}
+      className={`app-modal m-auto max-h-[min(82dvh,720px)] w-[min(calc(100vw-2rem),680px)] max-w-none flex-col overflow-hidden rounded-[20px] border-0 bg-(--modal-bg) p-0 text-(--modal-text) shadow-[0_24px_80px_rgba(0,0,0,0.38)] ${className}`}
       ref={dialogRef}
       {...closedByProps}
     >
       <div className="shrink-0 px-6 pt-5 pb-3 sm:px-8 sm:pt-6">
         <button
           aria-label="关闭"
-          className="-ml-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-black/55 transition-colors hover:bg-black/6 hover:text-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/70 active:scale-95"
+          className="-ml-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-(--modal-close) transition-colors hover:bg-(--modal-close-hover-bg) hover:text-(--modal-close-hover-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--modal-close-outline) active:scale-95"
           onClick={onClose}
           type="button"
         >
@@ -214,22 +216,23 @@ export function Modal({
 
         {title ? (
           <h1
-            className={`mt-3 text-xl leading-tight font-medium tracking-tight text-[#141518] sm:text-2xl ${titleClassName}`}
+            className={`mt-3 text-xl leading-tight font-medium tracking-tight text-(--modal-text) sm:text-2xl ${titleClassName}`}
             id={titleId}
           >
             {title}
           </h1>
         ) : null}
 
-        {subtitle ? <p className="mt-1 text-sm text-black/50">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 text-sm text-(--modal-subtitle)">{subtitle}</p> : null}
       </div>
 
-      <div
-        className={`scroll-fade-y min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-7 text-[15px] leading-[1.8] text-black/82 sm:px-8 sm:pb-8 ${bodyClassName}`}
-        ref={bodyRef}
+      <OverlayScrollArea
+        trackClassName="right-1"
+        viewportClassName={`scroll-fade-y overflow-y-auto px-6 pt-2 pb-7 text-[15px] leading-[1.8] text-(--modal-body) sm:px-8 sm:pb-8 ${bodyClassName}`}
+        viewportRef={bodyRef}
       >
         {children}
-      </div>
+      </OverlayScrollArea>
     </dialog>
   )
 }

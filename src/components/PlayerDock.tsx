@@ -46,34 +46,50 @@ export function PlayerDock() {
       getMediaUrl(playingAlbum.cover.key))
     : null
 
-  const glassStyle = isDarkSurface
+  const glassStyle = isHome
     ? {
-        background: 'rgba(255, 255, 255, 0.14)',
-        borderColor: 'rgba(255, 255, 255, 0.24)',
-        color: 'rgba(255, 255, 255, 0.94)',
-        boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24)',
+        background: 'var(--glass-bg)',
+        borderColor: 'var(--glass-border)',
+        color: 'var(--glass-text)',
+        boxShadow: '0 12px 32px var(--glass-shadow)',
       }
-    : {
-        background: 'rgba(255, 255, 255, 0.56)',
-        borderColor: 'rgba(255, 255, 255, 0.74)',
-        color: 'rgba(18, 18, 22, 0.9)',
-        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12)',
-      }
+    : isDarkSurface
+      ? {
+          background: 'rgba(255, 255, 255, 0.14)',
+          borderColor: 'rgba(255, 255, 255, 0.24)',
+          color: 'rgba(255, 255, 255, 0.94)',
+          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24)',
+        }
+      : {
+          background: 'rgba(255, 255, 255, 0.56)',
+          borderColor: 'rgba(255, 255, 255, 0.74)',
+          color: 'rgba(18, 18, 22, 0.9)',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.12)',
+        }
 
-  const activePillBg = isDarkSurface ? 'rgba(255, 255, 255, 0.2)' : 'rgba(18, 18, 22, 0.09)'
-  const middleGroupStyle = isDarkSurface
+  const activePillBg = isHome
+    ? 'var(--dock-pill-bg)'
+    : isDarkSurface
+      ? 'rgba(255, 255, 255, 0.2)'
+      : 'rgba(18, 18, 22, 0.09)'
+  const middleGroupStyle = isHome
     ? {
-        backgroundColor: isPlayer ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.11)',
-        boxShadow: isPlayer
-          ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.28)'
-          : 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+        backgroundColor: 'var(--dock-mid-bg)',
+        boxShadow: 'inset 0 0 0 1px var(--dock-mid-ring)',
       }
-    : {
-        backgroundColor: isPlayer ? 'rgba(18, 18, 22, 0.12)' : 'rgba(18, 18, 22, 0.06)',
-        boxShadow: isPlayer
-          ? 'inset 0 0 0 1px rgba(18, 18, 22, 0.14)'
-          : 'inset 0 0 0 1px rgba(18, 18, 22, 0.07)',
-      }
+    : isDarkSurface
+      ? {
+          backgroundColor: isPlayer ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.11)',
+          boxShadow: isPlayer
+            ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.28)'
+            : 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+        }
+      : {
+          backgroundColor: isPlayer ? 'rgba(18, 18, 22, 0.12)' : 'rgba(18, 18, 22, 0.06)',
+          boxShadow: isPlayer
+            ? 'inset 0 0 0 1px rgba(18, 18, 22, 0.14)'
+            : 'inset 0 0 0 1px rgba(18, 18, 22, 0.07)',
+        }
   const isViewingPlayingAlbum = Boolean(playingAlbum) && albumRouteMatch === playingAlbum?.slug
 
   const handleGoHome = () => {

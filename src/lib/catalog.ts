@@ -83,6 +83,22 @@ export function getMediaUrl(key: string): string | null {
   return `${MEDIA_BASE_URL}/${encodeR2Key(key)}`
 }
 
+export function getAlbumOgKey(albumSlug: string): string {
+  return `og/album/${albumSlug}.png`
+}
+
+export function getTrackOgKey(trackId: string): string {
+  return `og/track/${trackId}.png`
+}
+
+export function getAlbumOgUrl(albumSlug: string): string | null {
+  return getMediaUrl(getAlbumOgKey(albumSlug))
+}
+
+export function getTrackOgUrl(trackId: string): string | null {
+  return getMediaUrl(getTrackOgKey(trackId))
+}
+
 export interface CoverImageOptions {
   /** Max width/height in physical pixels (default: 960). */
   maxSize?: number

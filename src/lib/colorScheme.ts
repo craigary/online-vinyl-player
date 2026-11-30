@@ -1,0 +1,171 @@
+import { useCallback, useSyncExternalStore } from 'react'
+
+export type ColorSchemePreference = 'system' | 'dark' | 'light'
+export type ResolvedColorScheme = 'light' | 'dark'
+
+export const COLOR_SCHEME_STORAGE_KEY = 'color-scheme'
+export const SHELF_BG_LIGHT = '#e4e5e9'
+export const SHELF_BG_DARK = '#16171b'
+
+const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
+
+/**
+ * Tiny synchronous FOUC-prevention script placed immediately after
+ * <meta name="color-scheme" content="light dark"> in <head>.
+ */
+export const COLOR_SCHEME_INIT_SCRIPT =
+  "try{var s=localStorage.getItem('color-scheme');var c=s==='dark'||s==='light'?s:'light dark';var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content=c;if(location.pathname==='/'){var d=c==='dark'||(c==='light dark'&&matchMedia('(prefers-color-scheme: dark)').matches);var t=document.querySelector('meta[name=\"theme-color\"]');if(t)t.content=d?'#16171b':'#e4e5e9';}}catch{}"
+
+function parsePreference(value: string | null): ColorSchemePreference {
+  if (value === 'dark' || value === 'light') {
+    return value
+  }
+  return 'system'
+}
+
+function readStoredPreference(): ColorSchemePreference {
+  if (typeof window === 'undefined') {
+    return 'system'
+  }
+  try {
+    return parsePreference(window.localStorage.getItem(COLOR_SCHEME_STORAGE_KEY))
+  } catch {
+    return 'system'
+  }
+}
+
+function applyColorSchemeMeta(preference: ColorSchemePreference): void {
+  if (typeof document === 'undefined') {
+    return
+  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+  if (meta) {
+    meta.content = preference === 'system' ? 'light dark' : preference
+  }
+}
+
+let currentPreference: ColorSchemePreference | null = null
+const preferenceListeners = new Set<() => void>()
+
+function getPreferenceSnapshot(): ColorSchemePreference {
+  if (currentPreference === null) {
+    currentPreference = readStoredPreference()
+  }
+  return currentPreference
+}
+
+function getPreferenceServerSnapshot(): ColorSchemePreference {
+  return 'system'
+}
+
+function emitPreferenceChange(): void {
+  for (const listener of preferenceListeners) {
+    listener()
+  }
+}
+
+function handleStorageEvent(event: StorageEvent): void {
+  if (event.key !== null && event.key !== COLOR_SCHEME_STORAGE_KEY) {
+    return
+  }
+  const next = parsePreference(event.newValue)
+  if (next !== currentPreference) {
+    currentPreference = next
+    applyColorSchemeMeta(next)
+    emitPreferenceChange()
+  }
+}
+
+function subscribePreference(onStoreChange: () => void): () => void {
+  if (preferenceListeners.size === 0) {
+    window.addEventListener('storage', handleStorageEvent)
+  }
+  preferenceListeners.add(onStoreChange)
+  return () => {
+    preferenceListeners.delete(onStoreChange)
+    if (preferenceListeners.size === 0) {
+      window.removeEventListener('storage', handleStorageEvent)
+    }
+  }
+}
+
+function subscribeSystemScheme(onStoreChange: () => void): () => void {
+  const query = window.matchMedia(DARK_MEDIA_QUERY)
+  query.addEventListener('change', onStoreChange)
+  return () => query.removeEventListener('change', onStoreChange)
+}
+
+function getSystemSchemeSnapshot(): ResolvedColorScheme {
+  return window.matchMedia(DARK_MEDIA_QUERY).matches ? 'dark' : 'light'
+}
+
+function getSystemSchemeServerSnapshot(): ResolvedColorScheme {
+  return 'light'
+}
+
+export function setColorSchemePreference(next: ColorSchemePreference): void {
+  currentPreference = next
+  applyColorSchemeMeta(next)
+  try {
+    if (next === 'system') {
+      window.localStorage.removeItem(COLOR_SCHEME_STORAGE_KEY)
+    } else {
+      window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, next)
+    }
+  } catch {
+    // Still apply the theme in-memory even if storage is blocked
+  }
+  emitPreferenceChange()
+}
+
+export function getNextColorSchemePreference(
+  current: ColorSchemePreference
+): ColorSchemePreference {
+  if (current === 'system') {
+    return 'dark'
+  }
+  if (current === 'dark') {
+    return 'light'
+  }
+  return 'system'
+}
+
+export function syncHomeThemeColor(isDark: boolean): void {
+  if (typeof document === 'undefined') {
+    return
+  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (meta) {
+    meta.content = isDark ? SHELF_BG_DARK : SHELF_BG_LIGHT
+  }
+}
+
+export function useColorScheme() {
+  const preference = useSyncExternalStore(
+    subscribePreference,
+    getPreferenceSnapshot,
+    getPreferenceServerSnapshot
+  )
+  const systemScheme = useSyncExternalStore(
+    subscribeSystemScheme,
+    getSystemSchemeSnapshot,
+    getSystemSchemeServerSnapshot
+  )
+
+  const resolvedScheme: ResolvedColorScheme = preference === 'system' ? systemScheme : preference
+  const isDark = resolvedScheme === 'dark'
+
+  const cyclePreference = useCallback(() => {
+    const next = getNextColorSchemePreference(getPreferenceSnapshot())
+    setColorSchemePreference(next)
+  }, [])
+
+  return {
+    preference,
+    systemScheme,
+    resolvedScheme,
+    isDark,
+    setPreference: setColorSchemePreference,
+    cyclePreference,
+  }
+}

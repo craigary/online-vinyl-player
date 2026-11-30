@@ -278,6 +278,73 @@ function NowPlayingPage() {
   const isPlayingCurrent = Boolean(
     activeAlbum && player.albumSlug === activeAlbum.slug && player.isPlaying
   )
+
+  // Keep the screen awake while playing on the vinyl player page
+  useEffect(() => {
+    if (
+      !isPlayingCurrent ||
+      typeof navigator === 'undefined' ||
+      !('wakeLock' in navigator) ||
+      typeof document === 'undefined'
+    ) {
+      return
+    }
+
+    let cancelled = false
+    let sentinel: WakeLockSentinel | null = null
+    let requesting = false
+
+    const requestWakeLock = async () => {
+      if (
+        cancelled ||
+        requesting ||
+        (sentinel && !sentinel.released) ||
+        document.visibilityState !== 'visible'
+      ) {
+        return
+      }
+      requesting = true
+      try {
+        const nextSentinel = await navigator.wakeLock.request('screen')
+        if (cancelled) {
+          void nextSentinel.release().catch(() => {})
+          return
+        }
+        sentinel = nextSentinel
+        nextSentinel.addEventListener(
+          'release',
+          () => {
+            if (sentinel === nextSentinel) {
+              sentinel = null
+            }
+          },
+          { once: true }
+        )
+      } catch {
+        // Ignore non-HTTPS contexts or system rejections (e.g. low power mode)
+      } finally {
+        requesting = false
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void requestWakeLock()
+      }
+    }
+
+    void requestWakeLock()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      if (sentinel && !sentinel.released) {
+        void sentinel.release().catch(() => {})
+      }
+      sentinel = null
+    }
+  }, [isPlayingCurrent])
   const isDeckSliding = isSwiping || isSettling
   const isTonearmEngaged =
     !isEmptyDeck &&
@@ -717,6 +784,9 @@ function NowPlayingPage() {
       return
     }
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog:modal')) {
+        return
+      }
       const tagName = (event.target as { tagName?: string } | null)?.tagName
       if (tagName === 'BUTTON' || tagName === 'INPUT') {
         return

@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
+  <defs>
+    <!-- Deep studio dark background -->
+    <radialGradient id="dark-bg" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#171923"/>
+      <stop offset="65%" stop-color="#0E1016"/>
+      <stop offset="100%" stop-color="#090A0F"/>
+    </radialGradient>
+
+    <!-- Soft ambient color glow behind the frosted glass sleeves -->
+    <filter id="ambient-blur" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="830">
+      <feGaussianBlur stdDeviation="72"/>
+    </filter>
+
+    <!-- Frosted glass top-down white light frost -->
+    <linearGradient id="glass-frost" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Subtle glass edge highlight -->
+    <linearGradient id="glass-rim-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.7"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-4" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#D88E72" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D88E72" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="glass-right-4" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#D88E72" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D88E72" stop-opacity="0.08"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-3" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#2B87A3" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#2B87A3" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="glass-right-3" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#2B87A3" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#2B87A3" stop-opacity="0.12"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-2" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#4F6BB8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#4F6BB8" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="glass-right-2" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#4F6BB8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#4F6BB8" stop-opacity="0.14"/>
+    </linearGradient>
+
+    <linearGradient id="glass-left-1" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#D13B3F" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#D13B3F" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="glass-right-1" x1="100%" y1="20%" x2="0%" y2="80%">
+      <stop offset="0%" stop-color="#D13B3F" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#D13B3F" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark background layer (hide or recolor as needed) -->
+  <g id="background">
+    <rect width="1200" height="630" fill="url(#dark-bg)"/>
+  </g>
+
+  <!-- Symmetric ambient color glow behind the frosted glass sleeves -->
+  <g id="ambient-glow" filter="url(#ambient-blur)">
+    <ellipse cx="600" cy="315" rx="170" ry="155" fill="#D13B3F" fill-opacity="0.34"/>
+    <ellipse cx="380" cy="315" rx="180" ry="145" fill="#4F6BB8" fill-opacity="0.28"/>
+    <ellipse cx="820" cy="315" rx="180" ry="145" fill="#4F6BB8" fill-opacity="0.28"/>
+    <ellipse cx="180" cy="315" rx="160" ry="130" fill="#2B87A3" fill-opacity="0.24"/>
+    <ellipse cx="1020" cy="315" rx="160" ry="130" fill="#2B87A3" fill-opacity="0.24"/>
+  </g>
+
+  <!-- Symmetric frosted-glass vinyl album shelf -->
+  <g id="vinyl-shelf">
+    <g id="album-left-4">
+      <polygon points="69.05,137.38 305.66,181.48 305.66,448.52 69.05,492.62" fill="url(#glass-left-4)"/>
+      <polygon points="69.05,137.38 305.66,181.48 305.66,448.52 69.05,492.62" fill="url(#glass-frost)"/>
+      <polygon points="69.05,137.38 305.66,181.48 305.66,448.52 69.05,492.62" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.22" stroke-width="1"/>
+      <polygon points="59.78,138.34 69.55,137.38 69.55,492.62 59.78,491.66" fill="#E2A086" fill-opacity="0.44"/>
+      <polygon points="59.78,138.34 69.55,137.38 69.55,492.62 59.78,491.66" fill="url(#glass-frost)"/>
+      <line x1="69.55" y1="137.38" x2="69.55" y2="492.62" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1"/>
+    </g>
+    <g id="album-right-4">
+      <polygon points="1130.95,137.38 894.34,181.48 894.34,448.52 1130.95,492.62" fill="url(#glass-right-4)"/>
+      <polygon points="1130.95,137.38 894.34,181.48 894.34,448.52 1130.95,492.62" fill="url(#glass-frost)"/>
+      <polygon points="1130.95,137.38 894.34,181.48 894.34,448.52 1130.95,492.62" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.22" stroke-width="1"/>
+      <polygon points="1140.22,138.34 1130.45,137.38 1130.45,492.62 1140.22,491.66" fill="#E2A086" fill-opacity="0.44"/>
+      <polygon points="1140.22,138.34 1130.45,137.38 1130.45,492.62 1140.22,491.66" fill="url(#glass-frost)"/>
+      <line x1="1130.45" y1="137.38" x2="1130.45" y2="492.62" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1"/>
+    </g>
+    <g id="album-left-3">
+      <polygon points="201.81,136.7 399.57,181.48 399.57,448.52 201.81,493.3" fill="url(#glass-left-3)"/>
+      <polygon points="201.81,136.7 399.57,181.48 399.57,448.52 201.81,493.3" fill="url(#glass-frost)"/>
+      <polygon points="201.81,136.7 399.57,181.48 399.57,448.52 201.81,493.3" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.3" stroke-width="1"/>
+      <polygon points="191.49,137.61 202.31,136.7 202.31,493.3 191.49,492.39" fill="#48A7C4" fill-opacity="0.58"/>
+      <polygon points="191.49,137.61 202.31,136.7 202.31,493.3 191.49,492.39" fill="url(#glass-frost)"/>
+      <line x1="202.31" y1="136.7" x2="202.31" y2="493.3" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1"/>
+    </g>
+    <g id="album-right-3">
+      <polygon points="998.19,136.7 800.43,181.48 800.43,448.52 998.19,493.3" fill="url(#glass-right-3)"/>
+      <polygon points="998.19,136.7 800.43,181.48 800.43,448.52 998.19,493.3" fill="url(#glass-frost)"/>
+      <polygon points="998.19,136.7 800.43,181.48 800.43,448.52 998.19,493.3" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.3" stroke-width="1"/>
+      <polygon points="1008.51,137.61 997.69,136.7 997.69,493.3 1008.51,492.39" fill="#48A7C4" fill-opacity="0.58"/>
+      <polygon points="1008.51,137.61 997.69,136.7 997.69,493.3 1008.51,492.39" fill="url(#glass-frost)"/>
+      <line x1="997.69" y1="136.7" x2="997.69" y2="493.3" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1"/>
+    </g>
+    <g id="album-left-2">
+      <polygon points="335.69,136.05 487.09,181.78 487.09,448.22 335.69,493.95" fill="url(#glass-left-2)"/>
+      <polygon points="335.69,136.05 487.09,181.78 487.09,448.22 335.69,493.95" fill="url(#glass-frost)"/>
+      <polygon points="335.69,136.05 487.09,181.78 487.09,448.22 335.69,493.95" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.36" stroke-width="1"/>
+      <polygon points="324.19,136.83 336.19,136.05 336.19,493.95 324.19,493.17" fill="#6F8CE0" fill-opacity="0.66"/>
+      <polygon points="324.19,136.83 336.19,136.05 336.19,493.95 324.19,493.17" fill="url(#glass-frost)"/>
+      <line x1="336.19" y1="136.05" x2="336.19" y2="493.95" stroke="#FFFFFF" stroke-opacity="0.41" stroke-width="1"/>
+    </g>
+    <g id="album-right-2">
+      <polygon points="864.31,136.05 712.91,181.78 712.91,448.22 864.31,493.95" fill="url(#glass-right-2)"/>
+      <polygon points="864.31,136.05 712.91,181.78 712.91,448.22 864.31,493.95" fill="url(#glass-frost)"/>
+      <polygon points="864.31,136.05 712.91,181.78 712.91,448.22 864.31,493.95" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.36" stroke-width="1"/>
+      <polygon points="875.81,136.83 863.81,136.05 863.81,493.95 875.81,493.17" fill="#6F8CE0" fill-opacity="0.66"/>
+      <polygon points="875.81,136.83 863.81,136.05 863.81,493.95 875.81,493.17" fill="url(#glass-frost)"/>
+      <line x1="863.81" y1="136.05" x2="863.81" y2="493.95" stroke="#FFFFFF" stroke-opacity="0.41" stroke-width="1"/>
+    </g>
+    <g id="album-left-1">
+      <polygon points="470.67,135.46 561.23,182.44 561.23,447.56 470.67,494.54" fill="url(#glass-left-1)"/>
+      <polygon points="470.67,135.46 561.23,182.44 561.23,447.56 470.67,494.54" fill="url(#glass-frost)"/>
+      <polygon points="470.67,135.46 561.23,182.44 561.23,447.56 470.67,494.54" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.46" stroke-width="1"/>
+      <polygon points="457.95,135.99 471.17,135.46 471.17,494.54 457.95,494.01" fill="#E8565A" fill-opacity="0.78"/>
+      <polygon points="457.95,135.99 471.17,135.46 471.17,494.54 457.95,494.01" fill="url(#glass-frost)"/>
+      <line x1="471.17" y1="135.46" x2="471.17" y2="494.54" stroke="#FFFFFF" stroke-opacity="0.53" stroke-width="1"/>
+    </g>
+    <g id="album-right-1">
+      <polygon points="729.33,135.46 638.77,182.44 638.77,447.56 729.33,494.54" fill="url(#glass-right-1)"/>
+      <polygon points="729.33,135.46 638.77,182.44 638.77,447.56 729.33,494.54" fill="url(#glass-frost)"/>
+      <polygon points="729.33,135.46 638.77,182.44 638.77,447.56 729.33,494.54" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.46" stroke-width="1"/>
+      <polygon points="742.05,135.99 728.83,135.46 728.83,494.54 742.05,494.01" fill="#E8565A" fill-opacity="0.78"/>
+      <polygon points="742.05,135.99 728.83,135.46 728.83,494.54 742.05,494.01" fill="url(#glass-frost)"/>
+      <line x1="728.83" y1="135.46" x2="728.83" y2="494.54" stroke="#FFFFFF" stroke-opacity="0.53" stroke-width="1"/>
+    </g>
+    <g id="album-center">
+      <rect x="593" y="135" width="14" height="360" rx="1" fill="#D6A4AC" fill-opacity="0.88"/>
+      <rect x="593" y="135" width="14" height="360" rx="1" fill="url(#glass-frost)"/>
+      <rect x="593.5" y="135.5" width="13" height="359" rx="0.5" fill="none" stroke="url(#glass-rim-v)" stroke-opacity="0.55" stroke-width="1"/>
+    </g>
+  </g>
+</svg>

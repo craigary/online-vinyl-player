@@ -4,7 +4,11 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
 import { PlayerDock } from '#/components/PlayerDock'
+import { ShareButton } from '#/components/ShareButton'
+import { SiteFooterControls } from '#/components/SiteFooterControls'
+import { SiteLogo } from '#/components/SiteLogo'
 import { catalog } from '#/lib/catalog'
+import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
 
 import appCss from '../styles.css?url'
 
@@ -29,12 +33,18 @@ export const Route = createRootRoute({
       { property: 'og:image:type', content: 'image/png' },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
       {
         rel: 'icon',
         href: '/favicon.ico',
         sizes: '32x32',
+      },
+      {
+        rel: 'icon',
+        href: '/icon.svg',
+        type: 'image/svg+xml',
       },
       {
         rel: 'icon',
@@ -77,9 +87,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang="zh-CN">
       <head>
         <HeadContent />
+        <meta content="light dark" name="color-scheme" />
+        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
       </head>
       <body>
         {children}
+        <SiteLogo />
+        <ShareButton />
+        <SiteFooterControls />
         <PlayerDock />
         <AlbumTransitionOverlay />
         <TanStackDevtools

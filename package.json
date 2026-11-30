@@ -10,6 +10,8 @@
     "generate-routes": "vp build",
     "build": "vp run build:font && vp build",
     "build:font": "vpx scripts/build-font.ts",
+    "generate:icons": "vpx scripts/generate-icons.ts",
+    "generate:og": "vpx scripts/generate-og.ts",
     "preview": "pnpm run build && vp preview",
     "deploy": "pnpm run build && cf deploy --prebuilt",
     "cf-typegen": "cf workers types",
@@ -28,6 +30,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0-rc.6",
     "@nkzw/oxlint-config": "^4.1.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@tanstack/devtools-vite": "0.8.7",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
@@ -35,6 +38,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "cf": "1.0.0-rc.6",
     "cn-font-split": "^8.0.0",
+    "satori": "^0.64.1",
     "typescript": "^6.0.3",
     "vite": "catalog:",
     "vite-plus": "catalog:"
