@@ -9,13 +9,11 @@
     "dev": "vp run build:font && vp dev --port 3000",
     "generate-routes": "vp build",
     "build": "vp run build:font && vp build",
-    "build:preview": "vp run build:font && vp build --mode preview",
     "build:font": "vpx scripts/build-font.ts",
     "generate:icons": "vpx scripts/generate-icons.ts",
     "generate:og": "vpx scripts/generate-og.ts",
     "preview": "pnpm run build && vp preview",
     "deploy": "pnpm run build && cf deploy --prebuilt",
-    "deploy:preview": "pnpm run build:preview && cf deploy --prebuilt --mode preview",
     "cf-typegen": "cf workers types",
     "prepare": "vp config"
   },
