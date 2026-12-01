@@ -6,11 +6,9 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vp run build:font && vp dev --port 3000",
+    "dev": "vp dev --port 3000",
     "generate-routes": "vp build",
-    "build": "vp run build:font && vp build",
-    "build:font": "vpx scripts/build-font.ts",
-    "generate:icons": "vpx scripts/generate-icons.ts",
+    "build": "vp build",
     "generate:og": "vpx scripts/generate-og.ts",
     "preview": "pnpm run build && vp preview",
     "deploy": "pnpm run build && cf deploy --prebuilt",
