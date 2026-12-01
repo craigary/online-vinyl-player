@@ -4,9 +4,7 @@ allowBuilds:
   lightningcss: true
   sharp: true
   workerd: true
-minimumReleaseAgeExclude:
-  - satori
-  - glisse
+minimumReleaseAge: 0
 packages:
   - .
 catalog:
