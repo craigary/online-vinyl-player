@@ -1,6 +1,7 @@
 import { type DialogHTMLAttributes, type ReactNode, useEffect, useId, useRef } from 'react'
 
 import { OverlayScrollArea } from '#/components/OverlayScrollArea'
+import { dimThemeColorForModal } from '#/lib/colorScheme'
 
 export interface ModalProps {
   open: boolean
@@ -103,6 +104,13 @@ export function Modal({
     onCloseRef.current = onClose
     openRef.current = open
   }, [onClose, open])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    return dimThemeColorForModal()
+  }, [open])
 
   useEffect(() => {
     const dialog = dialogRef.current

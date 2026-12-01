@@ -136,7 +136,64 @@ export function getNextColorSchemePreference(
   return 'system'
 }
 
-export function setThemeColor(color: string): void {
+const MODAL_BACKDROP_ALPHA = 0.56
+
+let baseThemeColor: string | null = null
+let modalThemeDimCount = 0
+
+function parseRgbChannels(color: string): [number, number, number] | null {
+  const trimmed = color.trim()
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed)
+  if (hexMatch) {
+    const hex = hexMatch[1]
+    if (hex.length === 3) {
+      return [
+        Number.parseInt(hex[0] + hex[0], 16),
+        Number.parseInt(hex[1] + hex[1], 16),
+        Number.parseInt(hex[2] + hex[2], 16),
+      ]
+    }
+    return [
+      Number.parseInt(hex.slice(0, 2), 16),
+      Number.parseInt(hex.slice(2, 4), 16),
+      Number.parseInt(hex.slice(4, 6), 16),
+    ]
+  }
+
+  const rgbMatch = /^rgb\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*\)$/i.exec(trimmed)
+  if (rgbMatch) {
+    return [
+      Math.min(255, Number(rgbMatch[1])),
+      Math.min(255, Number(rgbMatch[2])),
+      Math.min(255, Number(rgbMatch[3])),
+    ]
+  }
+
+  return null
+}
+
+function blendColorWithBlack(color: string, alpha: number): string {
+  const channels = parseRgbChannels(color)
+  if (!channels) {
+    return color
+  }
+  const factor = 1 - alpha
+  const toHex = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value * factor)))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${toHex(channels[0])}${toHex(channels[1])}${toHex(channels[2])}`
+}
+
+function readMetaThemeColor(): string | null {
+  if (typeof document === 'undefined') {
+    return null
+  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  return meta?.content || null
+}
+
+function writeMetaThemeColor(color: string): void {
   if (typeof document === 'undefined') {
     return
   }
@@ -145,6 +202,41 @@ export function setThemeColor(color: string): void {
     if (meta.content !== color) {
       meta.content = color
     }
+  }
+}
+
+function syncEffectiveThemeColor(): void {
+  const base = baseThemeColor ?? readMetaThemeColor()
+  if (!base) {
+    return
+  }
+  const effective = modalThemeDimCount > 0 ? blendColorWithBlack(base, MODAL_BACKDROP_ALPHA) : base
+  writeMetaThemeColor(effective)
+}
+
+export function setThemeColor(color: string): void {
+  baseThemeColor = color
+  syncEffectiveThemeColor()
+}
+
+export function dimThemeColorForModal(): () => void {
+  if (typeof document === 'undefined') {
+    return () => {}
+  }
+  if (baseThemeColor === null) {
+    baseThemeColor = readMetaThemeColor()
+  }
+  modalThemeDimCount += 1
+  syncEffectiveThemeColor()
+
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    released = true
+    modalThemeDimCount = Math.max(0, modalThemeDimCount - 1)
+    syncEffectiveThemeColor()
   }
 }
 

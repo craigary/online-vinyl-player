@@ -618,6 +618,7 @@ dialog.app-modal:modal {
 }
 
 dialog.app-modal::backdrop {
+  inset: -120px;
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgb(0 0 0 / 0);
