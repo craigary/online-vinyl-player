@@ -71,7 +71,7 @@ export function SiteFooterControls() {
       {/* Bottom-left colophon (desktop text) */}
       <button
         aria-label="关于与致谢"
-        className="group fixed bottom-5 left-[29px] z-30 hidden h-8 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs tracking-wide opacity-45 transition-[color,opacity] duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 focus-visible:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 active:opacity-65 motion-reduce:transition-none landscape:inline-flex"
+        className="group fixed bottom-5 left-7.25 z-30 hidden h-8 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs tracking-wide opacity-45 transition-[color,opacity] duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 focus-visible:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 active:opacity-65 motion-reduce:transition-none landscape:inline-flex"
         onClick={() => setIsAboutModalOpen(true)}
         onPointerDown={(event) => event.stopPropagation()}
         style={colophonStyle}
