@@ -1157,10 +1157,20 @@ export function CoverflowStage() {
       {/* Soft portrait top-edge fade so upper sleeves dissolve cleanly into the shelf canvas instead of hard-clipping at y=0 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(max(16px,env(safe-area-inset-top,0px))+56px)] landscape:hidden"
+        className={`pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(max(16px,env(safe-area-inset-top,0px))+56px)] landscape:hidden ${
+          dissolveBackdropColor
+            ? 'transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+            : ''
+        }`}
         style={{
           background:
             'linear-gradient(to bottom, var(--shelf-bg) 0%, color-mix(in srgb, var(--shelf-bg) 72%, transparent) 42%, transparent 100%)',
+          opacity: returningBackdropOpacity > 0 ? 0 : 1,
+          transitionDelay: dissolveBackdropColor
+            ? hasFromPlayerFade
+              ? '260ms'
+              : '220ms'
+            : undefined,
         }}
       />
 
