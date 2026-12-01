@@ -81,7 +81,7 @@ export const Route = createFileRoute('/album/$albumSlug')({
     const ogImageAlt = sharedTrack ? `${sharedTrack.title} · ${album.title}` : album.title
 
     const pageTitle = sharedTrack
-      ? `${sharedTrack.title} · ${album.title} · ${siteTitle}`
+      ? `${sharedTrack.title} · ${siteTitle}`
       : `${album.title} · ${siteTitle}`
     const totalDuration = album.tracks.reduce((sum, track) => sum + track.duration, 0)
     const description = sharedTrack
@@ -739,7 +739,7 @@ function AlbumDetailPage() {
 
             {albumDescription ? (
               <div
-                className="album-reveal relative mt-5 text-left landscape:mt-2.5"
+                className="album-reveal relative mt-5 text-left select-none landscape:mt-2.5"
                 data-entered={isContentEntered}
                 style={revealDelay(65)}
               >
@@ -753,16 +753,21 @@ function AlbumDetailPage() {
                 {isDescriptionTruncated ? (
                   <button
                     aria-label="查看完整专辑简介"
-                    className="absolute right-0 bottom-0 cursor-pointer border-0 py-0 pr-0 pl-8 text-sm leading-relaxed font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="absolute inset-0 cursor-pointer rounded-sm border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
                     onClick={() => setIsDescriptionModalOpen(true)}
-                    style={{
-                      background: `linear-gradient(to right, transparent, ${album.theme.dominant} 42%)`,
-                      color: textColor,
-                      outlineColor: textColor,
-                    }}
+                    style={{ outlineColor: textColor }}
                     type="button"
                   >
-                    更多
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 pl-8 text-sm leading-relaxed font-medium"
+                      style={{
+                        background: `linear-gradient(to right, transparent, ${album.theme.dominant} 42%)`,
+                        color: textColor,
+                      }}
+                    >
+                      更多
+                    </span>
                   </button>
                 ) : null}
               </div>
