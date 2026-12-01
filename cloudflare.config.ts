@@ -1,8 +1,12 @@
 import { defineConfig } from 'cf/config'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
-    name: 'online-vinyl-player',
+    // The `preview` mode deploys a separate Worker so a feature branch can
+    // be checked on a stable preview domain without touching production:
+    //   pnpm run deploy:preview
+    // Every other mode (production, development, none) keeps the live name.
+    name: mode === 'preview' ? 'online-vinyl-player-preview' : 'online-vinyl-player',
     compatibilityDate: '2026-11-24',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: '@tanstack/react-start/server-entry',
@@ -10,4 +14,4 @@ export default defineConfig({
       enabled: true,
     },
   },
-})
+}))
