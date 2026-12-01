@@ -6,6 +6,7 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeExclude:
   - satori
+  - glisse
 packages:
   - .
 catalog:
