@@ -94,6 +94,7 @@ export function Modal({
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const removeScrollLockRef = useRef<(() => void) | null>(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
   const openRef = useRef(open)
@@ -117,8 +118,91 @@ export function Modal({
       if (bodyRef.current) {
         bodyRef.current.scrollTop = 0
       }
+
+      // Safari (macOS & iOS) does not yet honor overscroll-behavior on non-scrollable containers
+      // (like ::backdrop or a non-overflowing modal body), so block touchmove/wheel scroll chaining
+      // to the underlying document without mutating html/body overflow (which breaks layout and
+      // Safari Liquid Glass edge-to-edge).
+      if (!removeScrollLockRef.current) {
+        let lastTouchY: number | null = null
+
+        const shouldPreventVerticalScroll = (
+          target: EventTarget | null,
+          scrollingUp: boolean,
+          scrollingDown: boolean
+        ): boolean => {
+          const body = bodyRef.current
+          const isInsideBody =
+            body !== null &&
+            target !== null &&
+            'nodeType' in target &&
+            body.contains(target as Node)
+
+          if (!isInsideBody) {
+            return true
+          }
+
+          const maxScroll = body.scrollHeight - body.clientHeight
+          if (maxScroll <= 1) {
+            return true
+          }
+
+          const atTop = body.scrollTop <= 0
+          const atBottom = body.scrollTop >= maxScroll - 1
+          return (atTop && scrollingUp) || (atBottom && scrollingDown)
+        }
+
+        const handleTouchStart = (event: TouchEvent) => {
+          lastTouchY = event.touches.length === 1 ? event.touches[0].clientY : null
+        }
+
+        const handleTouchMove = (event: TouchEvent) => {
+          if (!dialog.open || event.touches.length !== 1) {
+            return
+          }
+
+          const currentY = event.touches[0].clientY
+          const deltaY = currentY - (lastTouchY ?? currentY)
+          lastTouchY = currentY
+
+          if (shouldPreventVerticalScroll(event.target, deltaY > 0, deltaY < 0)) {
+            event.preventDefault()
+          }
+        }
+
+        const handleTouchEnd = () => {
+          lastTouchY = null
+        }
+
+        const handleWheel = (event: WheelEvent) => {
+          if (!dialog.open || event.ctrlKey || event.deltaY === 0) {
+            return
+          }
+
+          if (shouldPreventVerticalScroll(event.target, event.deltaY < 0, event.deltaY > 0)) {
+            event.preventDefault()
+          }
+        }
+
+        document.addEventListener('touchstart', handleTouchStart, { passive: true })
+        document.addEventListener('touchmove', handleTouchMove, { passive: false })
+        document.addEventListener('touchend', handleTouchEnd, { passive: true })
+        document.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+        document.addEventListener('wheel', handleWheel, { passive: false })
+
+        removeScrollLockRef.current = () => {
+          document.removeEventListener('touchstart', handleTouchStart)
+          document.removeEventListener('touchmove', handleTouchMove)
+          document.removeEventListener('touchend', handleTouchEnd)
+          document.removeEventListener('touchcancel', handleTouchEnd)
+          document.removeEventListener('wheel', handleWheel)
+          removeScrollLockRef.current = null
+        }
+      }
     } else if (dialog.open) {
       void closeDialogWithFallback(dialog)
+    } else {
+      removeScrollLockRef.current?.()
     }
   }, [open])
 
@@ -142,6 +226,7 @@ export function Modal({
     const handleClose = () => {
       dialog.returnValue = ''
       dialog.removeAttribute('data-closing')
+      removeScrollLockRef.current?.()
       if (openRef.current) {
         onCloseRef.current()
       }
@@ -181,6 +266,7 @@ export function Modal({
       dialog.removeEventListener('cancel', handleCancel)
       dialog.removeEventListener('close', handleClose)
       removeLightDismiss?.()
+      removeScrollLockRef.current?.()
     }
   }, [])
 
@@ -228,7 +314,7 @@ export function Modal({
 
       <OverlayScrollArea
         trackClassName="right-1"
-        viewportClassName={`scroll-fade-y overflow-y-auto px-6 pt-2 pb-7 text-[15px] leading-[1.8] text-(--modal-body) sm:px-8 sm:pb-8 ${bodyClassName}`}
+        viewportClassName={`scroll-fade-y overflow-y-auto overscroll-contain touch-pan-y px-6 pt-2 pb-7 text-[15px] leading-[1.8] text-(--modal-body) sm:px-8 sm:pb-8 ${bodyClassName}`}
         viewportRef={bodyRef}
       >
         {children}

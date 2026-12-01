@@ -1,6 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { albumMap, catalog } from '#/lib/catalog'
@@ -26,7 +27,7 @@ function getColorSchemeLabel(
 export function SiteFooterControls() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
-  const { preference, systemScheme, cyclePreference } = useColorScheme()
+  const { preference, systemScheme, resolvedScheme, cyclePreference } = useColorScheme()
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
 
   const isHome = pathname === '/'
@@ -46,30 +47,7 @@ export function SiteFooterControls() {
       ? playingAlbum.theme.isDark
       : true
     : Boolean(viewedAlbum?.theme.isDark)
-
-  const glassStyle = isHome
-    ? {
-        background: 'var(--glass-bg)',
-        borderColor: 'var(--glass-border)',
-        color: 'var(--glass-text)',
-        boxShadow: '0 4px 14px var(--glass-shadow)',
-        outlineColor: 'var(--glass-text)',
-      }
-    : isDarkSurface
-      ? {
-          background: 'rgba(255, 255, 255, 0.14)',
-          borderColor: 'rgba(255, 255, 255, 0.24)',
-          color: 'rgba(255, 255, 255, 0.94)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.22)',
-          outlineColor: 'rgba(255, 255, 255, 0.94)',
-        }
-      : {
-          background: 'rgba(255, 255, 255, 0.56)',
-          borderColor: 'rgba(255, 255, 255, 0.74)',
-          color: 'rgba(18, 18, 22, 0.9)',
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
-          outlineColor: 'rgba(18, 18, 22, 0.9)',
-        }
+  const buttonTheme = isHome ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
 
   const colophonStyle = isHome
     ? {
@@ -116,84 +94,86 @@ export function SiteFooterControls() {
       </button>
 
       {/* Bottom-left info glass button (mobile portrait) */}
-      <button
+      <LiquidGlassButton
         aria-label="关于、致谢与免责声明"
-        className="fixed bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] left-4 z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border backdrop-blur-2xl transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 landscape:hidden"
+        containerClassName="fixed bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] left-4 z-30 landscape:hidden"
+        icon={
+          <svg
+            aria-hidden="true"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.7"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="7.5" fill="currentColor" r="1.15" stroke="none" />
+            <path d="M12 11.5v5.5" />
+          </svg>
+        }
         onClick={() => setIsAboutModalOpen(true)}
         onPointerDown={(event) => event.stopPropagation()}
-        style={glassStyle}
+        size="md"
+        theme={buttonTheme}
         title="关于、致谢与免责声明"
-        type="button"
-      >
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="1.7"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="12" cy="7.5" fill="currentColor" r="1.15" stroke="none" />
-          <path d="M12 11.5v5.5" />
-        </svg>
-      </button>
+      />
 
       {/* Bottom-right color-scheme cycle button (home only): system -> dark -> light */}
       {isHome ? (
-        <button
+        <LiquidGlassButton
           aria-label={colorSchemeLabel}
-          className="fixed right-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border backdrop-blur-2xl transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 landscape:right-[29px] landscape:bottom-5"
+          containerClassName="fixed right-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] z-30 landscape:right-[29px] landscape:bottom-5"
+          icon={
+            preference === 'system' ? (
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.6"
+                viewBox="0 0 24 24"
+              >
+                <rect height="13" rx="2" width="18" x="3" y="4" />
+                <path d="M8 20h8M12 17v3" />
+              </svg>
+            ) : preference === 'dark' ? (
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.6"
+                viewBox="0 0 24 24"
+              >
+                <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" />
+              </svg>
+            ) : (
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.6"
+                viewBox="0 0 24 24"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+              </svg>
+            )
+          }
           onClick={cyclePreference}
           onPointerDown={(event) => event.stopPropagation()}
-          style={glassStyle}
+          size="md"
+          theme={buttonTheme}
           title={colorSchemeLabel}
-          type="button"
-        >
-          {preference === 'system' ? (
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.6"
-              viewBox="0 0 24 24"
-            >
-              <rect height="13" rx="2" width="18" x="3" y="4" />
-              <path d="M8 20h8M12 17v3" />
-            </svg>
-          ) : preference === 'dark' ? (
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.6"
-              viewBox="0 0 24 24"
-            >
-              <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" />
-            </svg>
-          ) : (
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.6"
-              viewBox="0 0 24 24"
-            >
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
-            </svg>
-          )}
-        </button>
+        />
       ) : null}
 
       <Modal

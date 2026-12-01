@@ -1,10 +1,13 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { Glass } from 'glisse'
 
+import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import {
   cancelAlbumTransition,
   triggerAlbumOpen,
   triggerAlbumReturn,
   triggerAlbumToPlayer,
+  triggerHomeToPlayer,
   triggerPlayerExitToAlbum,
   triggerPlayerExitToHome,
 } from '#/lib/albumTransition'
@@ -16,12 +19,14 @@ import {
   getOptimizedCoverUrl,
   isOptimizedCoverUnavailable,
 } from '#/lib/catalog'
+import { useColorScheme } from '#/lib/colorScheme'
 import { useGyroPermission, useReducedMotion } from '#/lib/gyroPermission'
 
 export function PlayerDock() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
+  const { resolvedScheme } = useColorScheme()
   const reducedMotion = useReducedMotion()
   const { needsGyroPermission, requestGyroAccess } = useGyroPermission(reducedMotion)
 
@@ -37,6 +42,12 @@ export function PlayerDock() {
       ? playingAlbum.theme.isDark
       : true
     : Boolean(viewedAlbum?.theme.isDark)
+  const dockTheme = isHome ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
+  const dockColor = isHome
+    ? 'var(--glass-text)'
+    : isDarkSurface
+      ? 'rgba(255, 255, 255, 0.94)'
+      : 'rgba(18, 18, 22, 0.9)'
   const firstAlbum = albums[0] ?? null
   const firstTrack = firstAlbum?.tracks[0] ?? null
   const canTogglePlay = Boolean(playingAlbum) || (isPlayer && Boolean(firstAlbum && firstTrack))
@@ -45,27 +56,6 @@ export function PlayerDock() {
     ? ((isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(playingAlbum.cover.key)) ??
       getMediaUrl(playingAlbum.cover.key))
     : null
-
-  const glassStyle = isHome
-    ? {
-        background: 'var(--glass-bg)',
-        borderColor: 'var(--glass-border)',
-        color: 'var(--glass-text)',
-        boxShadow: '0 4px 14px var(--glass-shadow)',
-      }
-    : isDarkSurface
-      ? {
-          background: 'rgba(255, 255, 255, 0.14)',
-          borderColor: 'rgba(255, 255, 255, 0.24)',
-          color: 'rgba(255, 255, 255, 0.94)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.22)',
-        }
-      : {
-          background: 'rgba(255, 255, 255, 0.56)',
-          borderColor: 'rgba(255, 255, 255, 0.74)',
-          color: 'rgba(18, 18, 22, 0.9)',
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
-        }
 
   const activePillBg = isHome
     ? 'var(--dock-pill-bg)'
@@ -110,6 +100,9 @@ export function PlayerDock() {
     if (isPlayer || !playingAlbum) {
       return
     }
+    if (isHome && triggerHomeToPlayer(playingAlbum.slug)) {
+      return
+    }
     if (viewedAlbum && triggerAlbumToPlayer(playingAlbum.slug)) {
       return
     }
@@ -148,21 +141,26 @@ export function PlayerDock() {
     <div className="pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 landscape:top-1/2 landscape:right-5 landscape:bottom-auto landscape:left-auto landscape:translate-x-0 landscape:-translate-y-1/2">
       {/* Unified iOS 13+ Motion Permission Chip (shown above the dock on gyro-enabled views) */}
       {showGyroPrompt ? (
-        <button
-          className="pointer-events-auto absolute bottom-full left-1/2 mb-2.5 -translate-x-1/2 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap backdrop-blur-2xl transition-all duration-300 active:scale-95 landscape:right-0 landscape:left-auto landscape:translate-x-0"
+        <LiquidGlassButton
+          className="text-xs font-medium"
+          containerClassName="pointer-events-auto absolute bottom-full left-1/2 mb-2.5 -translate-x-1/2 landscape:right-0 landscape:left-auto landscape:translate-x-0"
           onClick={() => void requestGyroAccess()}
           onPointerDown={(event) => event.stopPropagation()}
-          style={glassStyle}
-          type="button"
+          size="sm"
+          theme={dockTheme}
         >
           开启体感效果
-        </button>
+        </LiquidGlassButton>
       ) : null}
 
-      <aside
+      <Glass
         aria-label="导航与播放控制"
-        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border p-1 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col"
-        style={glassStyle}
+        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full p-1 transition-colors duration-300 landscape:flex-col"
+        data-theme={dockTheme}
+        interactive
+        onPointerDown={(event) => event.stopPropagation()}
+        role="navigation"
+        style={{ color: dockColor }}
       >
         {/* 1. Albums / Home */}
         <button
@@ -286,7 +284,7 @@ export function PlayerDock() {
             <path d="M21 12C18.7909 12 17 10.2091 17 8" />
           </svg>
         </button>
-      </aside>
+      </Glass>
     </div>
   )
 }

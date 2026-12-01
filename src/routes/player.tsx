@@ -41,7 +41,7 @@ import {
   type Album,
   type Track,
 } from '#/lib/catalog'
-import { setThemeColor } from '#/lib/colorScheme'
+import { claimDocumentBackground } from '#/lib/colorScheme'
 import {
   getScreenOrientationAngle,
   mapGyroDeltaToScreenTilt,
@@ -393,6 +393,7 @@ function NowPlayingPage() {
         const savedOffset = getSavedShelfOffset()
         const distance = index >= 0 ? index - savedOffset : 0
 
+        setIsJacketRevealed(false)
         startAlbumTransition({
           direction: 'to-home',
           album: activeAlbum,
@@ -452,6 +453,7 @@ function NowPlayingPage() {
       const metrics = computeStageMetrics(viewport.width, viewport.height)
 
       if (metrics.orientation === 'landscape' && rect.width > 0 && unrotatedSize > 0) {
+        setIsJacketRevealed(false)
         startAlbumTransition({
           direction: 'to-album',
           album: activeAlbum,
@@ -786,17 +788,7 @@ function NowPlayingPage() {
 
   // Sync document background and browser theme-color with active album theme (or charcoal default when deck is empty)
   useEffect(() => {
-    const html = document.documentElement
-    const body = document.body
-    const prevHtmlBg = html.style.backgroundColor
-    const prevBodyBg = body.style.backgroundColor
-    html.style.backgroundColor = stageBg
-    body.style.backgroundColor = stageBg
-    setThemeColor(stageBg)
-    return () => {
-      html.style.backgroundColor = prevHtmlBg
-      body.style.backgroundColor = prevBodyBg
-    }
+    return claimDocumentBackground(stageBg)
   }, [stageBg])
 
   // Keyboard shortcuts: Space toggles play/pause, Left/Right glide to prev/next vinyl
@@ -1074,10 +1066,13 @@ function NowPlayingPage() {
       {/* Subtle atmospheric highlight (in-flow overscan and fades to transparent at edges to match Safari chrome seamlessly) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-32 -bottom-32"
+        className={`pointer-events-none absolute inset-x-0 -top-32 -bottom-32 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          isRouteExiting ? 'duration-200' : 'duration-700'
+        }`}
         style={{
           background:
             'radial-gradient(ellipse 76% 66% at 34% 28%, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.03) 48%, transparent 100%)',
+          opacity: chromeEntered && !isRouteExiting ? 1 : 0,
         }}
       />
 
@@ -1196,6 +1191,7 @@ function NowPlayingPage() {
                               draggable={false}
                               fetchPriority="high"
                               loading="eager"
+                              onLoad={() => markCoverUrlLoaded(coverUrl)}
                               src={coverUrl}
                             />
                           ) : null}

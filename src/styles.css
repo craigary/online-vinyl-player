@@ -247,11 +247,15 @@ body {
 }
 
 /* Prevent accidental document panning & scrollbar flash on single-screen routes without locking body layout */
+html:has([data-single-screen='true']),
+html:has([data-single-screen='true']) body {
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
 html:has([data-single-screen='true']):not(:has(dialog[open])),
 html:has([data-single-screen='true']):not(:has(dialog[open])) body {
-  overscroll-behavior: none;
   touch-action: none;
-  scrollbar-width: none;
 }
 
 html:has([data-single-screen='true'])::-webkit-scrollbar,
@@ -296,21 +300,34 @@ body {
   );
 }
 
-.liquid-glass-chip {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid var(--glass-border);
-  color: var(--glass-text);
-  box-shadow: 0 8px 24px var(--glass-shadow);
+/* Tune Glisse's default frosted controls toward clearer, higher-refraction liquid glass */
+.lg-glass {
+  --lg-blur: 1px;
+  --lg-glass-bend: 2.6;
+  --lg-glass-dispersion: 0.9;
+  --lg-glass-depth: 0.36;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .liquid-glass-chip {
-    background: var(--glass-bg-solid);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
+:is([data-theme='light'] .lg-glass, .lg-glass[data-theme='light']) {
+  --lg-glass: rgb(255 255 255 / 0.28);
+  --lg-glass-active: rgb(255 255 255 / 0.44);
+  --lg-field-glass: rgb(255 255 255 / 0.26);
+  --lg-field-glass-active: rgb(255 255 255 / 0.42);
+  --lg-rim-shine: 0.62;
+  --lg-field-shine: 0.68;
+  --lg-saturate: 1.85;
+  --lg-field-saturate: 2;
+}
+
+:is([data-theme='dark'] .lg-glass, .lg-glass[data-theme='dark']) {
+  --lg-glass: rgb(255 255 255 / 0.11);
+  --lg-glass-active: rgb(255 255 255 / 0.2);
+  --lg-field-glass: rgb(255 255 255 / 0.12);
+  --lg-field-glass-active: rgb(255 255 255 / 0.22);
+  --lg-rim-shine: 0.34;
+  --lg-field-shine: 0.42;
+  --lg-saturate: 1.8;
+  --lg-field-saturate: 1.85;
 }
 
 @keyframes vinyl-spin {

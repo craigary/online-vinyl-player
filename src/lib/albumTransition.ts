@@ -44,6 +44,7 @@ export interface ExitingPlayerPayload {
 let nextTransitionId = 1
 let activeTransition: AlbumTransitionState | null = null
 let albumOpenHandler: ((albumSlug: string) => boolean) | null = null
+let homeToPlayerHandler: ((playingAlbumSlug: string) => boolean) | null = null
 let albumReturnHandler: (() => void) | null = null
 let albumToPlayerHandler: ((playingAlbumSlug: string) => void) | null = null
 let playerExitToHomeHandler: (() => void) | null = null
@@ -65,6 +66,24 @@ export function triggerAlbumOpen(albumSlug: string): boolean {
     return false
   }
   return albumOpenHandler(albumSlug)
+}
+
+export function registerHomeToPlayerHandler(
+  handler: (playingAlbumSlug: string) => boolean
+): () => void {
+  homeToPlayerHandler = handler
+  return () => {
+    if (homeToPlayerHandler === handler) {
+      homeToPlayerHandler = null
+    }
+  }
+}
+
+export function triggerHomeToPlayer(playingAlbumSlug: string): boolean {
+  if (!homeToPlayerHandler) {
+    return false
+  }
+  return homeToPlayerHandler(playingAlbumSlug)
 }
 
 export function registerAlbumReturnHandler(handler: () => void): () => void {
@@ -217,10 +236,12 @@ export function finishAlbumTransition(id: number): void {
   callback?.()
   if (typeof window !== 'undefined') {
     window.requestAnimationFrame(() => {
-      if (activeTransition?.id === id) {
-        activeTransition = null
-        emitChange()
-      }
+      window.requestAnimationFrame(() => {
+        if (activeTransition?.id === id) {
+          activeTransition = null
+          emitChange()
+        }
+      })
     })
   } else {
     activeTransition = null

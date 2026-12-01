@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react'
 
+import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
 import { OverlayScrollArea } from '#/components/OverlayScrollArea'
 import {
@@ -44,7 +45,7 @@ import {
   markReturningToShelf,
   type Track,
 } from '#/lib/catalog'
-import { setThemeColor } from '#/lib/colorScheme'
+import { claimDocumentBackground } from '#/lib/colorScheme'
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
@@ -132,6 +133,15 @@ function AlbumDetailPage() {
   const [hasIncomingTransition] = useState(() => {
     const tr = getActiveAlbumTransition()
     return Boolean(tr && tr.direction === 'to-album' && tr.album.slug === album.slug)
+  })
+  const [hasPlayerHighlightFadeOut] = useState(() => {
+    const tr = getActiveAlbumTransition()
+    return Boolean(
+      tr &&
+      tr.direction === 'to-album' &&
+      tr.album.slug === album.slug &&
+      tr.startPose.shadeStrength < 0.01
+    )
   })
   const [hasFromPlayerFade] = useState(() =>
     Boolean(!hasIncomingTransition && consumeExitingPlayer())
@@ -266,8 +276,8 @@ function AlbumDetailPage() {
       ? 'rgba(255, 255, 255, 0.6)'
       : 'rgba(18, 18, 22, 0.54)',
   } as CSSProperties
-  const playButtonContent = (
-    <>
+  const playButtonIcon = (
+    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
       {isActivelyPlayingTarget ? (
         <svg
           aria-hidden="true"
@@ -288,9 +298,15 @@ function AlbumDetailPage() {
           <path d="M4.2 2.75a1.1 1.1 0 0 1 1.65-.95l7.55 4.4a1.1 1.1 0 0 1 0 1.9l-7.55 4.4a1.1 1.1 0 0 1-1.65-.95V2.75Z" />
         </svg>
       )}
-      <span>{isActivelyPlayingTarget ? '暂停' : '播放'}</span>
-    </>
+    </span>
   )
+  const playButtonLabel = isActivelyPlayingTarget ? '暂停' : '播放'
+  const playButtonTheme = album.theme.isDark ? 'dark' : 'light'
+  const playButtonStyle = {
+    '--lg-control-font': '15px',
+    '--lg-control-pad': '36px',
+    color: playButtonColor,
+  } as CSSProperties
 
   const handlePlayAlbum = useCallback(() => {
     if (highlightedTrack) {
@@ -558,32 +574,9 @@ function AlbumDetailPage() {
   }, [albumDescription])
 
   useEffect(() => {
-    const html = document.documentElement
-    const body = document.body
-    const prevHtmlBg = html.style.backgroundColor
-    const prevBodyBg = body.style.backgroundColor
-
-    if (!hasIncomingTransition && !hasFromPlayerFade) {
-      const prevHtmlTransition = html.style.transition
-      const prevBodyTransition = body.style.transition
-      html.style.transition = 'none'
-      body.style.transition = 'none'
-      html.style.backgroundColor = album.theme.dominant
-      body.style.backgroundColor = album.theme.dominant
-      void html.offsetHeight
-      html.style.transition = prevHtmlTransition
-      body.style.transition = prevBodyTransition
-    } else {
-      html.style.backgroundColor = album.theme.dominant
-      body.style.backgroundColor = album.theme.dominant
-    }
-
-    setThemeColor(album.theme.dominant)
-
-    return () => {
-      html.style.backgroundColor = prevHtmlBg
-      body.style.backgroundColor = prevBodyBg
-    }
+    return claimDocumentBackground(album.theme.dominant, {
+      immediate: !hasIncomingTransition && !hasFromPlayerFade,
+    })
   }, [album.theme.dominant, hasFromPlayerFade, hasIncomingTransition])
 
   return (
@@ -593,6 +586,17 @@ function AlbumDetailPage() {
         color: textColor,
       }}
     >
+      {hasPlayerHighlightFadeOut ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-32 -bottom-32 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 76% 66% at 34% 28%, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.03) 48%, transparent 100%)',
+            opacity: isContentEntered ? 0 : 1,
+          }}
+        />
+      ) : null}
       <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-3.5 pt-[calc(max(16px,env(safe-area-inset-top,0px))+52px)] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
         <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:w-[42%]">
@@ -674,20 +678,24 @@ function AlbumDetailPage() {
             </div>
           </button>
 
-          <button
-            className="album-reveal mt-7 hidden min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-9 py-2.5 text-[15px] font-medium tracking-wide focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97] landscape:absolute landscape:top-full landscape:left-1/2 landscape:inline-flex landscape:-translate-x-1/2"
+          <div
+            className="album-reveal mt-7 hidden landscape:absolute landscape:top-full landscape:left-1/2 landscape:inline-flex landscape:-translate-x-1/2"
             data-entered={isContentEntered}
-            onClick={handlePlayAlbum}
-            style={{
-              backgroundColor: playButtonBg,
-              color: playButtonColor,
-              outlineColor: textColor,
-              ...revealDelay(40),
-            }}
-            type="button"
+            style={revealDelay(40)}
           >
-            {playButtonContent}
-          </button>
+            <LiquidGlassButton
+              className="min-w-36 font-medium tracking-wide"
+              icon={playButtonIcon}
+              onClick={handlePlayAlbum}
+              size="lg"
+              style={playButtonStyle}
+              theme={playButtonTheme}
+              tint={playButtonBg}
+              variant="filled"
+            >
+              {playButtonLabel}
+            </LiquidGlassButton>
+          </div>
         </section>
 
         {/* Right (landscape) / Bottom (portrait): Album Meta + Tracklist */}
@@ -715,18 +723,18 @@ function AlbumDetailPage() {
               data-entered={isContentEntered}
               style={revealDelay(40)}
             >
-              <button
-                className="inline-flex min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-9 py-2.5 text-[15px] font-medium tracking-wide transition-transform duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.97]"
+              <LiquidGlassButton
+                className="min-w-36 font-medium tracking-wide"
+                icon={playButtonIcon}
                 onClick={handlePlayAlbum}
-                style={{
-                  backgroundColor: playButtonBg,
-                  color: playButtonColor,
-                  outlineColor: textColor,
-                }}
-                type="button"
+                size="lg"
+                style={playButtonStyle}
+                theme={playButtonTheme}
+                tint={playButtonBg}
+                variant="filled"
               >
-                {playButtonContent}
-              </button>
+                {playButtonLabel}
+              </LiquidGlassButton>
             </div>
 
             {albumDescription ? (

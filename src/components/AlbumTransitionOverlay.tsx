@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { VinylSleeveBox } from '#/components/VinylSleeve'
 import {
@@ -7,8 +7,12 @@ import {
   finishAlbumTransition,
   getActiveAlbumTransition,
   subscribeAlbumTransition,
+  type AlbumTransitionState,
   type Sleeve3DPose,
 } from '#/lib/albumTransition'
+import { getMediaUrl, getOptimizedCoverUrl, isOptimizedCoverUnavailable } from '#/lib/catalog'
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 function lerp(start: number, end: number, t: number): number {
   return start + (end - start) * t
@@ -17,6 +21,26 @@ function lerp(start: number, end: number, t: number): number {
 /** Smooth cubic-bezier(0.22, 1, 0.36, 1)-like ease-out curve. */
 function easeOutQuintic(t: number): number {
   return 1 - (1 - t) ** 4
+}
+
+function isFlatPose(pose: Sleeve3DPose): boolean {
+  return (
+    Math.abs(pose.rotateX) < 0.01 &&
+    Math.abs(pose.rotateY) < 0.01 &&
+    Math.abs(pose.stageTiltX) < 0.01 &&
+    Math.abs(pose.stageTiltY) < 0.01 &&
+    pose.shadeStrength < 0.01
+  )
+}
+
+function isFlat2DTransition(transition: AlbumTransitionState | null): boolean {
+  if (!transition || transition.direction === 'to-home') {
+    return false
+  }
+  return (
+    isFlatPose(transition.startPose) &&
+    (transition.endPose === null || isFlatPose(transition.endPose))
+  )
 }
 
 function interpolatePose(start: Sleeve3DPose, end: Sleeve3DPose, t: number): Sleeve3DPose {
@@ -46,16 +70,25 @@ export function AlbumTransitionOverlay() {
     getActiveAlbumTransition,
     () => null
   )
+  const flatCoverRef = useRef<HTMLDivElement>(null)
+  const [handoffId, setHandoffId] = useState<number | null>(null)
   const [progressState, setProgressState] = useState<{ id: number; value: number }>({
     id: 0,
     value: 0,
   })
 
   const transitionId = transition?.id ?? null
-  const hasEndPose = transition !== null && transition.endPose !== null
+  const startPose = transition?.startPose ?? null
+  const endPose = transition?.endPose ?? null
+  const hasEndPose = endPose !== null
   const transitionDirection = transition?.direction ?? null
   const transitionSlug = transition?.album.slug ?? null
+  const transitionOrientation = transition?.orientation ?? 'landscape'
+  const transitionViewportWidth = transition?.viewport.width ?? 0
+  const transitionViewportHeight = transition?.viewport.height ?? 0
+  const transitionFadeOut = Boolean(transition?.fadeOut)
   const transitionDurationMs = transition?.durationMs ?? DEFAULT_TRANSITION_DURATION_MS
+  const isFlat2D = isFlat2DTransition(transition)
   const progress =
     transitionId !== null && progressState.id === transitionId ? progressState.value : 0
 
@@ -82,8 +115,86 @@ export function AlbumTransitionOverlay() {
     }
   }, [hasEndPose, pathname, transitionDirection, transitionId, transitionSlug])
 
+  // Pure 2D compositor-driven WAAPI transition for flat jacket moves (/player <-> /album)
+  useIsomorphicLayoutEffect(() => {
+    if (!isFlat2D || transitionId === null || !startPose || !endPose) {
+      return
+    }
+    const el = flatCoverRef.current
+    if (!el) {
+      return
+    }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion || typeof el.animate !== 'function') {
+      finishAlbumTransition(transitionId)
+      return
+    }
+
+    const startSize = startPose.size
+    const halfStartSize = startSize / 2
+    const startRot =
+      transitionOrientation === 'portrait' ? startPose.rotateZ + 90 : startPose.rotateZ
+    const endRot = transitionOrientation === 'portrait' ? endPose.rotateZ + 90 : endPose.rotateZ
+    const endScale = startSize > 0 ? endPose.size / startSize : 1
+
+    const startTx = startPose.centerX + transitionViewportWidth / 2 - halfStartSize
+    const startTy = startPose.centerY + transitionViewportHeight / 2 - halfStartSize
+    const endTx = endPose.centerX + transitionViewportWidth / 2 - halfStartSize
+    const endTy = endPose.centerY + transitionViewportHeight / 2 - halfStartSize
+
+    const fromTransform = `translate3d(${startTx.toFixed(2)}px, ${startTy.toFixed(2)}px, 0) rotate(${startRot.toFixed(2)}deg) scale(1)`
+    const toTransform = `translate3d(${endTx.toFixed(2)}px, ${endTy.toFixed(2)}px, 0) rotate(${endRot.toFixed(2)}deg) scale(${endScale.toFixed(5)})`
+    const finalOpacity = transitionFadeOut ? '0' : '1'
+
+    const animation = el.animate(
+      [
+        { transform: fromTransform, opacity: 1 },
+        { transform: toTransform, opacity: transitionFadeOut ? 0 : 1 },
+      ],
+      {
+        duration: transitionDurationMs,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards',
+      }
+    )
+
+    let cancelled = false
+    void animation.finished
+      .then(() => {
+        if (cancelled) {
+          return
+        }
+        // Commit final transform/opacity to inline styles before cancelling WAAPI, then
+        // batch clearing the overlay shadow with revealing the destination cover in one commit.
+        el.style.transform = toTransform
+        el.style.opacity = finalOpacity
+        animation.cancel()
+        setHandoffId(transitionId)
+        finishAlbumTransition(transitionId)
+      })
+      .catch(() => {
+        // Animation was cancelled mid-flight
+      })
+
+    return () => {
+      cancelled = true
+      animation.cancel()
+    }
+  }, [
+    endPose,
+    isFlat2D,
+    startPose,
+    transitionDurationMs,
+    transitionFadeOut,
+    transitionId,
+    transitionOrientation,
+    transitionViewportHeight,
+    transitionViewportWidth,
+  ])
+
+  // 3D shelf-to-detail / detail-to-shelf transition via rAF
   useEffect(() => {
-    if (transitionId === null || !hasEndPose) {
+    if (isFlat2D || transitionId === null || !hasEndPose) {
       return
     }
 
@@ -94,9 +205,12 @@ export function AlbumTransitionOverlay() {
     }
 
     let rafId = 0
-    const startTime = performance.now()
+    let startTime: number | null = null
 
     const tick = (now: number) => {
+      if (startTime === null) {
+        startTime = now
+      }
       const elapsed = now - startTime
       const rawT = Math.min(1, elapsed / transitionDurationMs)
       setProgressState({ id: transitionId, value: easeOutQuintic(rawT) })
@@ -112,10 +226,78 @@ export function AlbumTransitionOverlay() {
     return () => {
       window.cancelAnimationFrame(rafId)
     }
-  }, [hasEndPose, transitionDurationMs, transitionId])
+  }, [hasEndPose, isFlat2D, transitionDurationMs, transitionId])
 
   if (!transition) {
     return null
+  }
+
+  if (isFlat2D) {
+    const startSize = transition.startPose.size
+    const halfStartSize = startSize / 2
+    const startRot =
+      transition.orientation === 'portrait'
+        ? transition.startPose.rotateZ + 90
+        : transition.startPose.rotateZ
+    const startTx = transition.startPose.centerX + transition.viewport.width / 2 - halfStartSize
+    const startTy = transition.startPose.centerY + transition.viewport.height / 2 - halfStartSize
+    const initialTransform = `translate3d(${startTx.toFixed(2)}px, ${startTy.toFixed(2)}px, 0) rotate(${startRot.toFixed(2)}deg) scale(1)`
+
+    const isHandingOff = handoffId === transition.id && transition.endPose !== null
+    let currentTransform = initialTransform
+    let currentOpacity = 1
+    if (isHandingOff && transition.endPose) {
+      const endRot =
+        transition.orientation === 'portrait'
+          ? transition.endPose.rotateZ + 90
+          : transition.endPose.rotateZ
+      const endScale = startSize > 0 ? transition.endPose.size / startSize : 1
+      const endTx = transition.endPose.centerX + transition.viewport.width / 2 - halfStartSize
+      const endTy = transition.endPose.centerY + transition.viewport.height / 2 - halfStartSize
+      currentTransform = `translate3d(${endTx.toFixed(2)}px, ${endTy.toFixed(2)}px, 0) rotate(${endRot.toFixed(2)}deg) scale(${endScale.toFixed(5)})`
+      currentOpacity = transition.fadeOut ? 0 : 1
+    }
+
+    const flatCoverUrl =
+      transition.coverUrl ??
+      (isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(transition.album.cover.key)) ??
+      getMediaUrl(transition.album.cover.key)
+    // Match the SOURCE cover's shadow at scale(1); as the cover scales between 380px and 460px,
+    // the shadow scales proportionally (~24px/60px <-> ~28px/72px) to match the destination too.
+    const flatShadow =
+      transition.direction === 'to-album'
+        ? '0 28px 72px rgba(0, 0, 0, 0.32)'
+        : '0 24px 60px rgba(0, 0, 0, 0.28)'
+
+    return (
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+        <div
+          className="absolute top-0 left-0 overflow-hidden will-change-transform"
+          ref={flatCoverRef}
+          style={{
+            width: startSize,
+            height: startSize,
+            borderRadius: `${transition.startPose.borderRadius}px`,
+            backgroundColor: transition.album.theme.accent,
+            boxShadow: isHandingOff ? 'none' : flatShadow,
+            opacity: currentOpacity,
+            transform: currentTransform,
+          }}
+        >
+          {flatCoverUrl ? (
+            <img
+              alt=""
+              className="h-full w-full object-cover"
+              decoding="sync"
+              draggable={false}
+              fetchPriority="high"
+              loading="eager"
+              src={flatCoverUrl}
+            />
+          ) : null}
+        </div>
+      </div>
+    )
   }
 
   const pose = transition.endPose

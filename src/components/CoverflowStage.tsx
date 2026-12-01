@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { Glass } from 'glisse'
 import {
   useCallback,
   useEffect,
@@ -18,6 +19,7 @@ import {
   consumeExitingPlayer,
   getActiveAlbumTransition,
   registerAlbumOpenHandler,
+  registerHomeToPlayerHandler,
   startAlbumTransition,
 } from '#/lib/albumTransition'
 import {
@@ -86,7 +88,7 @@ let hasClientHydrated = false
 
 export function CoverflowStage() {
   const navigate = useNavigate()
-  const { isDark } = useColorScheme()
+  const { isDark, resolvedScheme } = useColorScheme()
   const stageRef = useRef<HTMLDivElement>(null)
   const wheelTimerRef = useRef<number | null>(null)
   const lastDragDistanceRef = useRef(0)
@@ -764,7 +766,7 @@ export function CoverflowStage() {
   }
 
   const openAlbumAtIndex = useCallback(
-    (index: number, options?: { ignoreDragGuard?: boolean }) => {
+    (index: number, options?: { ignoreDragGuard?: boolean; destination?: 'album' | 'player' }) => {
       const album = albums[index]
       if (!album || (!options?.ignoreDragGuard && lastDragDistanceRef.current >= 6)) {
         return false
@@ -776,16 +778,21 @@ export function CoverflowStage() {
           navigateTimerRef.current !== null
         )
       }
+      const destination = options?.destination ?? 'album'
       const currentShelfOffset = physicsRef.current.offset
       const isOffscreen = Math.abs(index - currentShelfOffset) > 4.5
       saveShelfBeforeAlbumOpen(isOffscreen ? index : currentShelfOffset, album.slug)
 
       if (reducedMotion) {
         cancelAlbumTransition()
-        void navigate({
-          to: '/album/$albumSlug',
-          params: { albumSlug: album.slug },
-        })
+        if (destination === 'player') {
+          void navigate({ to: '/player' })
+        } else {
+          void navigate({
+            to: '/album/$albumSlug',
+            params: { albumSlug: album.slug },
+          })
+        }
         return true
       }
 
@@ -837,6 +844,26 @@ export function CoverflowStage() {
           hiddenSlugRef.current = album.slug
           setHiddenSlug(album.slug)
         })
+        if (destination === 'player') {
+          const isLandscape = curOrientation === 'landscape'
+          startAlbumTransition({
+            direction: isLandscape ? 'to-player-match' : 'to-player-exit',
+            album,
+            artistName: catalog.artist.name,
+            orientation: curOrientation,
+            viewport: curViewport,
+            perspective: curPerspective,
+            distance: liveDistance,
+            coverUrl,
+            imageLoaded: isCoverUrlLoaded(coverUrl),
+            durationMs: isLandscape ? 560 : 620,
+            fadeOut: !isLandscape,
+            startPose,
+          })
+          void navigate({ to: '/player' })
+          return
+        }
+
         startAlbumTransition({
           direction: 'to-album',
           album,
@@ -873,13 +900,24 @@ export function CoverflowStage() {
   })
 
   useEffect(() => {
-    return registerAlbumOpenHandler((albumSlug) => {
+    const unregisterAlbumOpen = registerAlbumOpenHandler((albumSlug) => {
       const index = albums.findIndex((item) => item.slug === albumSlug)
       if (index < 0) {
         return false
       }
-      return openAlbumAtIndexRef.current(index, { ignoreDragGuard: true })
+      return openAlbumAtIndexRef.current(index, { ignoreDragGuard: true, destination: 'album' })
     })
+    const unregisterHomeToPlayer = registerHomeToPlayerHandler((playingAlbumSlug) => {
+      const index = albums.findIndex((item) => item.slug === playingAlbumSlug)
+      if (index < 0) {
+        return false
+      }
+      return openAlbumAtIndexRef.current(index, { ignoreDragGuard: true, destination: 'player' })
+    })
+    return () => {
+      unregisterAlbumOpen()
+      unregisterHomeToPlayer()
+    }
   }, [])
 
   useEffect(() => {
@@ -1129,27 +1167,34 @@ export function CoverflowStage() {
       {/* Minimal unobtrusive album index indicator for orientation */}
       {activeAlbum && isViewportReady ? (
         <div
-          aria-live="polite"
-          className={`liquid-glass-chip pointer-events-none fixed z-20 inline-flex h-8 items-center overflow-hidden rounded-full px-3.5 text-xs font-medium tracking-wide transition-[width,color,background-color,border-color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          className={`fixed left-1/2 z-20 -translate-x-1/2 ${
             orientation === 'landscape'
-              ? 'bottom-5 left-1/2 max-w-[calc(100vw-32px)] -translate-x-1/2'
-              : 'top-[max(16px,env(safe-area-inset-top,0px))] left-1/2 max-w-[calc(100vw-140px)] -translate-x-1/2'
+              ? 'bottom-5 max-w-[calc(100vw-32px)]'
+              : 'top-[max(16px,env(safe-area-inset-top,0px))] max-w-[calc(100vw-140px)]'
           }`}
-          style={indicatorWidth !== null ? { width: `${indicatorWidth}px` } : undefined}
+          data-theme={resolvedScheme}
         >
-          <span className="flex w-full min-w-0 items-center">
-            <span className="inline-flex shrink-0 items-center" ref={indicatorPrefixRef}>
-              <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
-                {activeAlbum.releaseDate}
+          <Glass
+            aria-live="polite"
+            className="inline-flex h-8 max-w-full items-center overflow-hidden rounded-full px-3.5 text-xs font-medium tracking-wide text-(--glass-text) transition-[width,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            interactive
+            onPointerDown={(event) => event.stopPropagation()}
+            style={indicatorWidth !== null ? { width: `${indicatorWidth}px` } : undefined}
+          >
+            <span className="flex w-full min-w-0 items-center">
+              <span className="inline-flex shrink-0 items-center" ref={indicatorPrefixRef}>
+                <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
+                  {activeAlbum.releaseDate}
+                </span>
+                <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
+                  ·
+                </span>
               </span>
-              <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
-                ·
+              <span className="truncate" ref={indicatorTitleRef}>
+                {activeAlbum.title}
               </span>
             </span>
-            <span className="truncate" ref={indicatorTitleRef}>
-              {activeAlbum.title}
-            </span>
-          </span>
+          </Glass>
         </div>
       ) : null}
     </main>

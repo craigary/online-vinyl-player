@@ -152,6 +152,53 @@ export function syncHomeThemeColor(isDark: boolean): void {
   setThemeColor(isDark ? SHELF_BG_DARK : SHELF_BG_LIGHT)
 }
 
+let backgroundClaimToken = 0
+
+/**
+ * Claim the document's `html`/`body` background color and `theme-color` meta.
+ * Deferring the reset to a microtask lets the incoming route claim its color
+ * first during route transitions so `html`/`body` never flash back to `--shelf-bg`.
+ */
+export function claimDocumentBackground(
+  color: string,
+  options?: { immediate?: boolean }
+): () => void {
+  if (typeof document === 'undefined') {
+    return () => {}
+  }
+
+  const token = ++backgroundClaimToken
+  const html = document.documentElement
+  const body = document.body
+
+  if (options?.immediate) {
+    const prevHtmlTransition = html.style.transition
+    const prevBodyTransition = body.style.transition
+    html.style.transition = 'none'
+    body.style.transition = 'none'
+    html.style.backgroundColor = color
+    body.style.backgroundColor = color
+    void html.offsetHeight
+    html.style.transition = prevHtmlTransition
+    body.style.transition = prevBodyTransition
+  } else {
+    html.style.backgroundColor = color
+    body.style.backgroundColor = color
+  }
+
+  setThemeColor(color)
+
+  return () => {
+    queueMicrotask(() => {
+      if (backgroundClaimToken !== token) {
+        return
+      }
+      html.style.backgroundColor = ''
+      body.style.backgroundColor = ''
+    })
+  }
+}
+
 export function useColorScheme() {
   const preference = useSyncExternalStore(
     subscribePreference,
