@@ -1,4 +1,6 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { Button as GlassButton, Glass } from 'glisse'
+import type { CSSProperties } from 'react'
 
 import {
   cancelAlbumTransition,
@@ -16,6 +18,7 @@ import {
   getOptimizedCoverUrl,
   isOptimizedCoverUnavailable,
 } from '#/lib/catalog'
+import { useColorScheme } from '#/lib/colorScheme'
 import { useGyroPermission, useReducedMotion } from '#/lib/gyroPermission'
 
 export function PlayerDock() {
@@ -37,6 +40,30 @@ export function PlayerDock() {
       ? playingAlbum.theme.isDark
       : true
     : Boolean(viewedAlbum?.theme.isDark)
+
+  // Glisse follows the system appearance by default; pin it to the surface
+  // this dock actually sits on (the app's own scheme on Home, the viewed /
+  // playing album's theme elsewhere).
+  const { preference, systemScheme } = useColorScheme()
+  const resolvedScheme = preference === 'system' ? systemScheme : preference
+  const dockTheme = isHome ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
+  // First pass uses clear glass (variant="clear" on the dock below). If it
+  // reads poorly or runs slowly, switch that one prop to "regular" for the
+  // frosted material instead of reverting the whole dock.
+  const glisseStyle = {
+    borderRadius: 9999,
+    padding: 4,
+    '--lg-glass': isHome
+      ? 'var(--glass-bg)'
+      : isDarkSurface
+        ? 'rgba(255, 255, 255, 0.14)'
+        : 'rgba(255, 255, 255, 0.56)',
+    '--lg-foreground': isHome
+      ? 'var(--glass-text)'
+      : isDarkSurface
+        ? 'rgba(255, 255, 255, 0.94)'
+        : 'rgba(18, 18, 22, 0.9)',
+  } as CSSProperties
   const firstAlbum = albums[0] ?? null
   const firstTrack = firstAlbum?.tracks[0] ?? null
   const canTogglePlay = Boolean(playingAlbum) || (isPlayer && Boolean(firstAlbum && firstTrack))
@@ -159,25 +186,20 @@ export function PlayerDock() {
         </button>
       ) : null}
 
-      <aside
+      <Glass
         aria-label="导航与播放控制"
-        className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full border p-1 backdrop-blur-2xl transition-colors duration-300 landscape:flex-col"
-        style={glassStyle}
+        className="pointer-events-auto flex flex-row items-center gap-1.5 landscape:flex-col"
+        data-theme={dockTheme}
+        role="navigation"
+        style={glisseStyle}
+        variant="clear"
       >
         {/* 1. Albums / Home */}
-        <button
+        <GlassButton
           aria-current={isHome ? 'page' : undefined}
           aria-label="专辑列表"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-all active:scale-95"
-          onClick={handleGoHome}
-          style={{
-            backgroundColor: isHome ? activePillBg : 'transparent',
-            opacity: isHome ? 1 : 0.78,
-          }}
-          title="专辑列表"
-          type="button"
-        >
-          <svg
+          icon={
+            <svg
             aria-hidden="true"
             className="h-5 w-5 rotate-90 transition-transform duration-300 landscape:rotate-0"
             fill="none"
@@ -193,7 +215,17 @@ export function PlayerDock() {
             <path d="M14.5 6.8L16.8 5.4C17.2 5.16 17.7 5.45 17.7 5.92V18.08C17.7 18.55 17.2 18.84 16.8 18.6L14.5 17.2" />
             <path d="M18.5 6.3L20.6 5.2C20.97 5.01 21.4 5.28 21.4 5.69V18.31C21.4 18.72 20.97 18.99 20.6 18.8L18.5 17.7" />
           </svg>
-        </button>
+        }
+          onClick={handleGoHome}
+          size="lg"
+          style={
+            {
+              opacity: isHome ? 1 : 0.78,
+              ...(isHome ? { '--lg-glass': activePillBg } : {}),
+            } as CSSProperties
+          }
+          title="专辑列表"
+        />
 
         {/* 2. Middle combined control: Now Playing cover + Play/Pause */}
         <div
@@ -253,22 +285,14 @@ export function PlayerDock() {
         </div>
 
         {/* 3. Current Playing Album detail page */}
-        <button
+        <GlassButton
           aria-current={isViewingPlayingAlbum ? 'page' : undefined}
           aria-label={
             playingAlbum ? `查看正在播放的专辑《${playingAlbum.title}》` : '暂无正在播放的专辑'
           }
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 text-inherit transition-all active:scale-95 disabled:cursor-default"
           disabled={!playingAlbum}
-          onClick={handleGoPlayingAlbum}
-          style={{
-            backgroundColor: isViewingPlayingAlbum ? activePillBg : 'transparent',
-            opacity: playingAlbum ? (isViewingPlayingAlbum ? 1 : 0.8) : 0.38,
-          }}
-          title={playingAlbum ? `专辑详情：${playingAlbum.title}` : '暂无播放专辑'}
-          type="button"
-        >
-          <svg
+          icon={
+            <svg
             aria-hidden="true"
             className="h-5 w-5"
             fill="none"
@@ -285,8 +309,18 @@ export function PlayerDock() {
             <circle cx="14.5" cy="16.5" r="2.5" />
             <path d="M21 12C18.7909 12 17 10.2091 17 8" />
           </svg>
-        </button>
-      </aside>
+        }
+          onClick={handleGoPlayingAlbum}
+          size="lg"
+          style={
+            {
+              opacity: playingAlbum ? (isViewingPlayingAlbum ? 1 : 0.8) : 0.38,
+              ...(isViewingPlayingAlbum ? { '--lg-glass': activePillBg } : {}),
+            } as CSSProperties
+          }
+          title={playingAlbum ? `专辑详情：${playingAlbum.title}` : '暂无播放专辑'}
+        />
+      </Glass>
     </div>
   )
 }

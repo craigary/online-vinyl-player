@@ -11,6 +11,8 @@ import { SiteLogo } from '#/components/SiteLogo'
 import { catalog, getAbsoluteSiteUrl, getSiteUrl } from '#/lib/catalog'
 import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
 
+import 'glisse/styles.css'
+
 import appCss from '../styles.css?url'
 
 const SITE_TITLE = `${catalog.artist.name} FM`
