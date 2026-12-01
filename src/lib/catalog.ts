@@ -27,6 +27,7 @@ export interface Track {
   trackNumber: number
   discNumber: number
   title: string
+  artist?: Array<string>
   duration: number
   audioKey: string
   lyricsKey: string | null

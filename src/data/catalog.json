@@ -1001,7 +1001,8 @@
           "id": "ni-hao-zheng-zhou-1-08",
           "trackNumber": 8,
           "discNumber": 1,
-          "title": "路（李志、邵夷贝）",
+          "title": "路",
+          "artist": ["李志", "邵夷贝"],
           "duration": 141.3,
           "audioKey": "2010 - 你好，郑州/08 路（李志、邵夷贝）.m4a",
           "lyricsKey": "2010 - 你好，郑州/08 路（李志、邵夷贝）.lrc"
@@ -1019,7 +1020,7 @@
           "id": "ni-hao-zheng-zhou-1-10",
           "trackNumber": 10,
           "discNumber": 1,
-          "title": "铅笔(吉松浩版)",
+          "title": "铅笔 (吉松浩版)",
           "duration": 279.2,
           "audioKey": "2010 - 你好，郑州/10 铅笔(吉松浩版).m4a",
           "lyricsKey": "2010 - 你好，郑州/10 铅笔(吉松浩版).lrc"
