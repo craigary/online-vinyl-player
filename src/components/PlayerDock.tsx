@@ -263,9 +263,9 @@ export function PlayerDock() {
                 <circle
                   cx="16"
                   cy="16"
-                  r="13.5"
+                  r="15.25"
                   stroke="currentColor"
-                  strokeDasharray="24 64"
+                  strokeDasharray="26 72"
                   strokeLinecap="round"
                   strokeWidth="1.5"
                 />
