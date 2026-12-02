@@ -5,10 +5,9 @@ import { encode as encodeQr } from 'uqr'
 
 import { Modal } from '#/components/Modal'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
-import { albumMap, catalog } from '#/lib/catalog'
+import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
 
-const SITE_TITLE = `${catalog.artist.name} FM`
 const FEEDBACK_EMAIL = 'i@craigary.net'
 
 interface SharePayload {
@@ -188,6 +187,8 @@ const feedbackIcon = (
 )
 
 export function ShareButton() {
+  const { albumMap, catalog } = useCatalog()
+  const siteTitle = `${catalog.artist.name} FM`
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
@@ -214,19 +215,19 @@ export function ShareButton() {
   if (isHome) {
     payload = {
       path: '/',
-      title: SITE_TITLE,
-      feedbackSubject: `问题反馈 · ${SITE_TITLE}`,
+      title: siteTitle,
+      feedbackSubject: `问题反馈 · ${siteTitle}`,
     }
   } else if (viewedAlbum) {
     payload = {
       path: `/album/${viewedAlbum.slug}`,
-      title: `${viewedAlbum.title} · ${SITE_TITLE}`,
+      title: `${viewedAlbum.title} · ${siteTitle}`,
       feedbackSubject: `问题反馈 · 专辑《${viewedAlbum.title}》`,
     }
   } else if (isPlayer && playingAlbum && playingTrack) {
     payload = {
       path: `/album/${playingAlbum.slug}?track=${encodeURIComponent(playingTrack.id)}`,
-      title: `${playingTrack.title} · ${SITE_TITLE}`,
+      title: `${playingTrack.title} · ${siteTitle}`,
       feedbackSubject: `问题反馈 · 歌曲《${playingTrack.title}》`,
     }
   }
@@ -312,7 +313,7 @@ export function ShareButton() {
     if (typeof window === 'undefined') {
       return
     }
-    const subject = payload?.feedbackSubject ?? `问题反馈 · ${SITE_TITLE}`
+    const subject = payload?.feedbackSubject ?? `问题反馈 · ${siteTitle}`
     const pageUrl = getShareUrl() ?? window.location.href
     const body = `页面链接：${pageUrl}\n\n请描述您遇到的问题：\n`
     window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

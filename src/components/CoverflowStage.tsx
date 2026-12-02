@@ -23,8 +23,6 @@ import {
   startAlbumTransition,
 } from '#/lib/albumTransition'
 import {
-  albums,
-  catalog,
   clamp,
   clearShelfReturnFlag,
   computeStageMetrics,
@@ -36,6 +34,7 @@ import {
   preloadAllAlbumCovers,
   saveShelfBeforeAlbumOpen,
 } from '#/lib/catalog'
+import { useCatalog } from '#/lib/catalogContext'
 import { syncHomeThemeColor, useColorScheme } from '#/lib/colorScheme'
 import {
   getScreenOrientationAngle,
@@ -87,6 +86,7 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 let hasClientHydrated = false
 
 export function CoverflowStage() {
+  const { albums, catalog } = useCatalog()
   const navigate = useNavigate()
   const { isDark, resolvedScheme } = useColorScheme()
   const stageRef = useRef<HTMLDivElement>(null)
@@ -194,7 +194,7 @@ export function CoverflowStage() {
       albums.map((_, idx) => (handle: VinylSleeveBoxHandle | null) => {
         sleeveHandlesRef.current[idx] = handle
       }),
-    []
+    [albums]
   )
 
   const { gyroEnabled } = useGyroPermission(reducedMotion)
@@ -302,7 +302,7 @@ export function CoverflowStage() {
       activeIndexRef.current = nextActiveIndex
       setActiveIndex(nextActiveIndex)
     }
-  }, [maxIndex])
+  }, [albums, maxIndex])
 
   const scheduleTick = useCallback(() => {
     if (rafIdRef.current !== 0 || typeof window === 'undefined') {
@@ -884,7 +884,7 @@ export function CoverflowStage() {
 
       return true
     },
-    [navigate, reducedMotion, scheduleTick]
+    [albums, catalog.artist.name, navigate, reducedMotion, scheduleTick]
   )
 
   const handleSelectIndex = useCallback(
@@ -918,7 +918,7 @@ export function CoverflowStage() {
       unregisterAlbumOpen()
       unregisterHomeToPlayer()
     }
-  }, [])
+  }, [albums])
 
   useEffect(() => {
     return preloadAllAlbumCovers(initialShelfOffset)

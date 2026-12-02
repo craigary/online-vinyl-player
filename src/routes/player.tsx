@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -13,16 +14,23 @@ import {
 import { VinylDisc, VinylPlatter } from '#/components/VinylDisc'
 import { VinylTonearm, VinylTonearmBase } from '#/components/VinylTonearm'
 import {
+  attachCoverCanvasBridge,
   cancelAlbumTransition,
+  captureCoverCanvas,
+  captureElementFlipPose,
+  clearJacketFlip,
   completeAlbumTransitionSetup,
   getActiveAlbumTransition,
   markExitingPlayer,
+  peekJacketFlip,
   rectToDetailSleevePose,
   registerPlayerExitToAlbumHandler,
   registerPlayerExitToHomeHandler,
   startAlbumTransition,
+  startJacketFlip,
 } from '#/lib/albumTransition'
 import {
+  getAudioPlayerSnapshot,
   playTrack,
   retryCurrentTrack,
   seekTo,
@@ -30,15 +38,15 @@ import {
   useAudioPlayer,
 } from '#/lib/audioPlayer'
 import {
-  albumMap,
-  albums,
-  catalog,
+  DEFAULT_ARTIST_NAME,
   clamp,
   computeStageMetrics,
   ensureShelfStateForDirectAlbumVisit,
   formatTrackDuration,
+  getFirstPlayableEntry,
   getMediaUrl,
   getOptimizedCoverUrl,
+  getPlayablePlaylistItems,
   getSavedShelfOffset,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
@@ -49,6 +57,7 @@ import {
   type Album,
   type Track,
 } from '#/lib/catalog'
+import { useCatalog } from '#/lib/catalogContext'
 import { claimDocumentBackground } from '#/lib/colorScheme'
 import {
   getScreenOrientationAngle,
@@ -65,6 +74,7 @@ const AUTO_SLIDE_SETTLE_MS = 620
 const MOUNT_SETTLE_MS = 560
 const PLAYER_MATCH_VINYL_MS = 760
 const PLAYER_SLIDE_IN_MS = 860
+const LANDSCAPE_EXIT_TO_ALBUM_MS = 140
 const PORTRAIT_EXIT_MS = 220
 const EMPTY_DECK_BG = '#26282d'
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
@@ -75,9 +85,6 @@ const PORTRAIT_STRIDE_MULTIPLIER = 1.4
 const PORTRAIT_STAGE_BOX_CLASS =
   'relative aspect-square w-[min(120dvw,74dvh)] shrink-0 translate-x-[-18%] transition-[width,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(78dvw,58dvh)] sm:translate-x-[-5%]'
 const EMPTY_TRACKS: Array<Track> = []
-const ALL_PLAYLIST_ITEMS: Array<{ album: Album; track: Track }> = albums.flatMap((album) =>
-  album.tracks.map((track) => ({ album, track }))
-)
 
 function getAlbumCoverUrl(album: Album): string | null {
   return (
@@ -96,18 +103,22 @@ function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length
 }
 
-const SITE_TITLE = `${catalog.artist.name} FM`
+const DEFAULT_SITE_TITLE = `${DEFAULT_ARTIST_NAME} FM`
 
 export const Route = createFileRoute('/player')({
   head: () => ({
-    meta: [{ title: `未播放 · ${SITE_TITLE}` }],
+    meta: [{ title: `未播放 · ${DEFAULT_SITE_TITLE}` }],
   }),
   component: NowPlayingPage,
 })
 
 function NowPlayingPage() {
+  const { albumMap, albums, catalog } = useCatalog()
+  const siteTitle = `${catalog.artist.name} FM`
+  const playablePlaylistItems = useMemo(() => getPlayablePlaylistItems(albums), [albums])
   const navigate = useNavigate()
   const player = useAudioPlayer()
+  const [incomingFlip] = useState(() => peekJacketFlip('to-player'))
   const [incomingTransition] = useState(() => {
     const tr = getActiveAlbumTransition()
     if (!tr || (tr.direction !== 'to-player-match' && tr.direction !== 'to-player-exit')) {
@@ -115,14 +126,19 @@ function NowPlayingPage() {
     }
     return tr
   })
-  const hasMatchedJacketTransition = Boolean(
+  const hasMatchedJacketFlip = Boolean(incomingFlip && incomingFlip.albumSlug === player.albumSlug)
+  const hasMatchedJacketOverlay = Boolean(
+    !hasMatchedJacketFlip &&
     incomingTransition &&
     incomingTransition.direction === 'to-player-match' &&
     incomingTransition.orientation === 'landscape' &&
     incomingTransition.album.slug === player.albumSlug
   )
-  const hasSlideInTransition = Boolean(incomingTransition && !hasMatchedJacketTransition)
-  const [isJacketRevealed, setIsJacketRevealed] = useState(() => !hasMatchedJacketTransition)
+  const hasMatchedJacketTransition = hasMatchedJacketFlip || hasMatchedJacketOverlay
+  const hasSlideInTransition = Boolean(
+    !hasMatchedJacketFlip && incomingTransition && !hasMatchedJacketOverlay
+  )
+  const [isJacketRevealed, setIsJacketRevealed] = useState(() => !hasMatchedJacketOverlay)
   const [routeEntryPhase, setRouteEntryPhase] = useState<'idle' | 'entering' | 'settling'>(() =>
     hasMatchedJacketTransition || hasSlideInTransition ? 'entering' : 'idle'
   )
@@ -138,6 +154,7 @@ function NowPlayingPage() {
   const [isSettling, setIsSettling] = useState(false)
   const [autoSlidePhase, setAutoSlidePhase] = useState<'idle' | 'entering' | 'settling'>('idle')
   const [isRouteExiting, setIsRouteExiting] = useState(false)
+  const [isLandscapeExitingToAlbum, setIsLandscapeExitingToAlbum] = useState(false)
 
   const settleTimerRef = useRef<number | null>(null)
   const autoSlideTimerRef = useRef<number | null>(null)
@@ -206,10 +223,10 @@ function NowPlayingPage() {
   const currentPlayingTrack: Track | null =
     player.albumSlug && player.trackId && rawTrackIdx >= 0 ? (tracks[rawTrackIdx] ?? null) : null
   const isEmptyDeck = !activeAlbum || !activeTrack
-  const totalPlaylistLength = ALL_PLAYLIST_ITEMS.length
+  const totalPlaylistLength = playablePlaylistItems.length
   const rawPlaylistIdx =
     activeAlbum && activeTrack
-      ? ALL_PLAYLIST_ITEMS.findIndex(
+      ? playablePlaylistItems.findIndex(
           (item) => item.album.slug === activeAlbum.slug && item.track.id === activeTrack.id
         )
       : -1
@@ -217,7 +234,7 @@ function NowPlayingPage() {
   const centerPlaylistIdx =
     totalPlaylistLength > 0 ? wrapIndex(activePlaylistIdx + previewStep, totalPlaylistLength) : 0
   const centerItem =
-    activeAlbum && activeTrack ? (ALL_PLAYLIST_ITEMS[centerPlaylistIdx] ?? null) : null
+    activeAlbum && activeTrack ? (playablePlaylistItems[centerPlaylistIdx] ?? null) : null
   const centerAlbum = centerItem?.album ?? activeAlbum
   const centerTrack = centerItem?.track ?? activeTrack
 
@@ -234,12 +251,12 @@ function NowPlayingPage() {
     }
   }
 
-  // Silently preload the first album's cover while on the empty deck so mounting slides in seamlessly
+  // Silently preload the first playable album's cover while on the empty deck so mounting slides in seamlessly
   useEffect(() => {
     if (!entered || !isEmptyDeck) {
       return
     }
-    const firstAlbum = albums[0]
+    const firstAlbum = getFirstPlayableEntry(albums)?.album ?? albums[0]
     if (!firstAlbum) {
       return
     }
@@ -278,7 +295,7 @@ function NowPlayingPage() {
     return () => {
       cancelled = true
     }
-  }, [entered, isEmptyDeck])
+  }, [albums, entered, isEmptyDeck])
 
   // Warm the browser cache with all album covers in the background when landing directly on /player
   useEffect(() => {
@@ -290,7 +307,7 @@ function NowPlayingPage() {
       : -1
     const centerIndex = activeIndex >= 0 ? activeIndex : getSavedShelfOffset()
     return preloadAllAlbumCovers(centerIndex)
-  }, [activeAlbum, entered])
+  }, [activeAlbum, albums, entered])
 
   useEffect(() => {
     if (mountPhase === 'entering') {
@@ -353,10 +370,10 @@ function NowPlayingPage() {
       return
     }
 
-    const prevIdx = ALL_PLAYLIST_ITEMS.findIndex(
+    const prevIdx = playablePlaylistItems.findIndex(
       (item) => item.album.slug === prev.albumSlug && item.track.id === prev.trackId
     )
-    const nextIdx = ALL_PLAYLIST_ITEMS.findIndex(
+    const nextIdx = playablePlaylistItems.findIndex(
       (item) => item.album.slug === activeAlbum.slug && item.track.id === activeTrack.id
     )
     if (prevIdx < 0 || nextIdx < 0) {
@@ -387,6 +404,7 @@ function NowPlayingPage() {
     isMountingDisc,
     isRouteEntering,
     isRouteExiting,
+    playablePlaylistItems,
     reducedMotion,
     totalPlaylistLength,
   ])
@@ -422,9 +440,9 @@ function NowPlayingPage() {
 
   useEffect(() => {
     document.title = currentPlayingTrack
-      ? `${currentPlayingTrack.title} · ${SITE_TITLE}`
-      : `未播放 · ${SITE_TITLE}`
-  }, [currentPlayingTrack])
+      ? `${currentPlayingTrack.title} · ${siteTitle}`
+      : `未播放 · ${siteTitle}`
+  }, [currentPlayingTrack, siteTitle])
 
   const isPlayingCurrent = Boolean(
     activeAlbum && player.albumSlug === activeAlbum.slug && player.isPlaying
@@ -552,6 +570,7 @@ function NowPlayingPage() {
           coverUrl,
           imageLoaded: isCoverUrlLoaded(coverUrl),
           durationMs: 560,
+          shadowVariant: 'player',
           startPose: rectToDetailSleevePose({
             rect,
             viewport,
@@ -585,7 +604,7 @@ function NowPlayingPage() {
       exitTimerRef.current = null
       void navigate({ to: '/' })
     }, PORTRAIT_EXIT_MS)
-  }, [activeAlbum, coverUrl, navigate, reducedMotion, stageBg])
+  }, [activeAlbum, albums, catalog.artist.name, coverUrl, navigate, reducedMotion, stageBg])
 
   const exitToAlbum = useCallback(() => {
     if (!activeAlbum || exitTimerRef.current !== null) {
@@ -594,38 +613,34 @@ function NowPlayingPage() {
     cancelAlbumTransition()
     const jacketEl = landscapeJacketRef.current
     if (!reducedMotion && jacketEl && typeof window !== 'undefined') {
-      const rect = jacketEl.getBoundingClientRect()
-      const unrotatedSize = jacketEl.offsetWidth || rect.width
-      const viewport = { width: window.innerWidth, height: window.innerHeight }
-      const metrics = computeStageMetrics(viewport.width, viewport.height)
+      const metrics = computeStageMetrics(window.innerWidth, window.innerHeight)
 
-      if (metrics.orientation === 'landscape' && rect.width > 0 && unrotatedSize > 0) {
-        setIsJacketRevealed(false)
-        startAlbumTransition({
-          direction: 'to-album',
-          album: activeAlbum,
-          artistName: catalog.artist.name,
-          orientation: metrics.orientation,
-          viewport,
-          perspective: metrics.perspective,
-          distance: 0,
-          coverUrl,
-          imageLoaded: isCoverUrlLoaded(coverUrl),
-          durationMs: 560,
-          startPose: rectToDetailSleevePose({
-            rect,
-            viewport,
-            depth: metrics.sleeveDepth,
-            size: unrotatedSize,
-            rotateX: 0,
-            rotateY: 0,
-            rotateZ: -2.5,
-          }),
-        })
-        void navigate({
-          to: '/album/$albumSlug',
-          params: { albumSlug: activeAlbum.slug },
-        })
+      if (metrics.orientation === 'landscape') {
+        const targetSlug = activeAlbum.slug
+        setIsLandscapeExitingToAlbum(true)
+        exitTimerRef.current = window.setTimeout(() => {
+          exitTimerRef.current = null
+          const liveJacketEl = landscapeJacketRef.current ?? jacketEl
+          const imgEl = liveJacketEl.querySelector('img')
+          if (imgEl?.complete && imgEl.naturalWidth > 0) {
+            markCoverUrlLoaded(imgEl.currentSrc || coverUrl)
+            markCoverUrlLoaded(coverUrl)
+          }
+          const flipPose = captureElementFlipPose(liveJacketEl)
+          const coverCanvas = captureCoverCanvas(imgEl)
+          if (flipPose.size > 0) {
+            startJacketFlip({
+              direction: 'to-album',
+              albumSlug: targetSlug,
+              coverCanvas,
+              ...flipPose,
+            })
+          }
+          void navigate({
+            to: '/album/$albumSlug',
+            params: { albumSlug: targetSlug },
+          })
+        }, LANDSCAPE_EXIT_TO_ALBUM_MS)
         return
       }
     }
@@ -696,10 +711,12 @@ function NowPlayingPage() {
         settleTimerRef.current = null
         if (totalStep !== 0 && totalPlaylistLength > 1) {
           const nextIdx = wrapIndex(activePlaylistIdx + totalStep, totalPlaylistLength)
-          const targetItem = ALL_PLAYLIST_ITEMS[nextIdx]
+          const targetItem = playablePlaylistItems[nextIdx]
           if (targetItem) {
             suppressAutoSlideKeyRef.current = `${targetItem.album.slug}:${targetItem.track.id}`
-            playTrack(targetItem.album, targetItem.track)
+            playTrack(targetItem.album, targetItem.track, {
+              autoPlay: getAudioPlayerSnapshot().isPlaying,
+            })
           }
         }
         swipeRef.current.previewStep = 0
@@ -709,7 +726,7 @@ function NowPlayingPage() {
         setIsSettling(false)
       }, SLIDE_SETTLE_MS)
     },
-    [activeAlbum, activePlaylistIdx, clearSettleTimer, totalPlaylistLength]
+    [activeAlbum, activePlaylistIdx, clearSettleTimer, playablePlaylistItems, totalPlaylistLength]
   )
 
   const scheduleTiltTick = useCallback(() => {
@@ -840,15 +857,79 @@ function NowPlayingPage() {
     }
   }, [])
 
-  // Coordinate shared-cover morph or slide-out/slide-in when arriving from an album detail page
+  // Coordinate shared-cover FLIP morph, 3D shelf handoff, or slide-out/slide-in when arriving on /player
   useIsomorphicLayoutEffect(() => {
+    if (hasMatchedJacketFlip && incomingFlip) {
+      clearJacketFlip(incomingFlip.id)
+      const jacketEl = landscapeJacketRef.current
+      const cleanupCanvas = jacketEl
+        ? attachCoverCanvasBridge(jacketEl, incomingFlip.coverCanvas)
+        : null
+      let flipAnimation: Animation | null = null
+      let attached = false
+
+      if (jacketEl) {
+        const destRect = jacketEl.getBoundingClientRect()
+        const destSize = jacketEl.offsetWidth || destRect.width
+        if (destRect.width > 0 && destSize > 0) {
+          attached = true
+          if (!reducedMotion && typeof jacketEl.animate === 'function') {
+            const dx = incomingFlip.centerX - (destRect.left + destRect.width / 2)
+            const dy = incomingFlip.centerY - (destRect.top + destRect.height / 2)
+            const scale = incomingFlip.size / destSize
+            flipAnimation = jacketEl.animate(
+              [
+                {
+                  transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) rotate(${incomingFlip.rotateZ.toFixed(2)}deg) scale(${scale.toFixed(5)})`,
+                },
+                {
+                  transform: 'translate3d(0, 0, 0) rotate(-2.5deg) scale(1)',
+                },
+              ],
+              {
+                duration: 560,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              }
+            )
+          }
+        }
+      }
+
+      if (!attached) {
+        cleanupCanvas?.()
+        setIsJacketRevealed(true)
+        setRouteEntryPhase('idle')
+        setChromeEntered(true)
+        return
+      }
+
+      let innerRaf = 0
+      let settleTimer = 0
+      const outerRaf = window.requestAnimationFrame(() => {
+        innerRaf = window.requestAnimationFrame(() => {
+          setRouteEntryPhase('settling')
+          setChromeEntered(true)
+          settleTimer = window.setTimeout(() => {
+            setRouteEntryPhase('idle')
+          }, PLAYER_MATCH_VINYL_MS)
+        })
+      })
+      return () => {
+        cleanupCanvas?.()
+        flipAnimation?.cancel()
+        window.cancelAnimationFrame(outerRaf)
+        window.cancelAnimationFrame(innerRaf)
+        window.clearTimeout(settleTimer)
+      }
+    }
+
     if (!incomingTransition) {
       return
     }
     const viewport = { width: window.innerWidth, height: window.innerHeight }
     let attached = false
 
-    if (hasMatchedJacketTransition) {
+    if (hasMatchedJacketOverlay) {
       const jacketEl = landscapeJacketRef.current
       if (jacketEl) {
         const rect = jacketEl.getBoundingClientRect()
@@ -904,7 +985,7 @@ function NowPlayingPage() {
           () => {
             setRouteEntryPhase('idle')
           },
-          hasMatchedJacketTransition ? PLAYER_MATCH_VINYL_MS : PLAYER_SLIDE_IN_MS
+          hasMatchedJacketOverlay ? PLAYER_MATCH_VINYL_MS : PLAYER_SLIDE_IN_MS
         )
       })
     })
@@ -913,7 +994,14 @@ function NowPlayingPage() {
       window.cancelAnimationFrame(innerRaf)
       window.clearTimeout(settleTimer)
     }
-  }, [hasMatchedJacketTransition, hasSlideInTransition, incomingTransition])
+  }, [
+    hasMatchedJacketFlip,
+    hasMatchedJacketOverlay,
+    hasSlideInTransition,
+    incomingFlip,
+    incomingTransition,
+    reducedMotion,
+  ])
 
   // Fade-in transition when entering /player without an album cover handoff
   useEffect(() => {
@@ -957,21 +1045,34 @@ function NowPlayingPage() {
         togglePlayPause()
       } else if (event.key === 'ArrowRight' && totalPlaylistLength > 1 && !isDeckSliding) {
         event.preventDefault()
-        const targetItem = ALL_PLAYLIST_ITEMS[wrapIndex(activePlaylistIdx + 1, totalPlaylistLength)]
+        const targetItem =
+          playablePlaylistItems[wrapIndex(activePlaylistIdx + 1, totalPlaylistLength)]
         if (targetItem) {
-          playTrack(targetItem.album, targetItem.track)
+          playTrack(targetItem.album, targetItem.track, {
+            autoPlay: getAudioPlayerSnapshot().isPlaying,
+          })
         }
       } else if (event.key === 'ArrowLeft' && totalPlaylistLength > 1 && !isDeckSliding) {
         event.preventDefault()
-        const targetItem = ALL_PLAYLIST_ITEMS[wrapIndex(activePlaylistIdx - 1, totalPlaylistLength)]
+        const targetItem =
+          playablePlaylistItems[wrapIndex(activePlaylistIdx - 1, totalPlaylistLength)]
         if (targetItem) {
-          playTrack(targetItem.album, targetItem.track)
+          playTrack(targetItem.album, targetItem.track, {
+            autoPlay: getAudioPlayerSnapshot().isPlaying,
+          })
         }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activePlaylistIdx, isDeckSliding, isEmptyDeck, isMountingDisc, totalPlaylistLength])
+  }, [
+    activePlaylistIdx,
+    isDeckSliding,
+    isEmptyDeck,
+    isMountingDisc,
+    playablePlaylistItems,
+    totalPlaylistLength,
+  ])
 
   const textColor = isDarkTheme ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
   const lyricColor = isDarkTheme ? 'rgba(255, 255, 255, 0.78)' : 'rgba(18, 18, 22, 0.72)'
@@ -1155,11 +1256,11 @@ function NowPlayingPage() {
   const activeLyricText = activeLyricIdx >= 0 && lyrics ? (lyrics[activeLyricIdx]?.text ?? '') : ''
   const prevItem =
     totalPlaylistLength > 0
-      ? (ALL_PLAYLIST_ITEMS[wrapIndex(centerPlaylistIdx - 1, totalPlaylistLength)] ?? centerItem)
+      ? (playablePlaylistItems[wrapIndex(centerPlaylistIdx - 1, totalPlaylistLength)] ?? centerItem)
       : null
   const nextItem =
     totalPlaylistLength > 0
-      ? (ALL_PLAYLIST_ITEMS[wrapIndex(centerPlaylistIdx + 1, totalPlaylistLength)] ?? centerItem)
+      ? (playablePlaylistItems[wrapIndex(centerPlaylistIdx + 1, totalPlaylistLength)] ?? centerItem)
       : null
 
   const carouselSlots: Array<{ slot: -1 | 0 | 1; album: Album; track: Track }> = !centerItem
@@ -1196,22 +1297,28 @@ function NowPlayingPage() {
               ? `transform ${SLIDE_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
               : 'none'
 
-  const matchedVinylStyle: CSSProperties | undefined = hasMatchedJacketTransition
-    ? isRouteMatchEntering
-      ? {
-          transform: 'translate3d(-78%, 0, 0) scale(0.88)',
-          opacity: 0,
-          transition: 'none',
-        }
-      : isRouteSettling
+  const matchedVinylStyle: CSSProperties | undefined = isLandscapeExitingToAlbum
+    ? {
+        transform: 'translate3d(-12%, 0, 0) scale(0.96)',
+        opacity: 0,
+        transition: 'transform 150ms ease-out, opacity 140ms ease-out',
+      }
+    : hasMatchedJacketTransition
+      ? isRouteMatchEntering
         ? {
-            transform: 'translate3d(0, 0, 0) scale(1)',
-            opacity: 1,
-            transition:
-              'transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 200ms, opacity 220ms ease-out 200ms',
+            transform: 'translate3d(-78%, 0, 0) scale(0.88)',
+            opacity: 0,
+            transition: 'none',
           }
-        : undefined
-    : undefined
+        : isRouteSettling
+          ? {
+              transform: 'translate3d(0, 0, 0) scale(1)',
+              opacity: 1,
+              transition:
+                'transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 200ms, opacity 220ms ease-out 200ms',
+            }
+          : undefined
+      : undefined
 
   return (
     <main
@@ -1246,8 +1353,10 @@ function NowPlayingPage() {
         {/* Layer 1 (z-10): Stationary recessed tonearm plinth underneath the sliding vinyls */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pr-16 pb-28 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ opacity: chromeEntered ? 1 : 0 }}
+          className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center pr-16 pb-28 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isLandscapeExitingToAlbum ? 'duration-150' : 'duration-700'
+          }`}
+          style={{ opacity: chromeEntered && !isLandscapeExitingToAlbum ? 1 : 0 }}
         >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
@@ -1340,10 +1449,11 @@ function NowPlayingPage() {
                 >
                   <div className="relative flex items-center">
                     <div
-                      className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] rotate-[-2.5deg] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
+                      className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
                       ref={isCenterSlot ? landscapeJacketRef : undefined}
                       style={{
-                        backgroundColor: album.theme.accent,
+                        transform: 'rotate(-2.5deg)',
+                        backgroundColor: album.theme.dominant,
                         opacity: isCenterSlot && !isJacketRevealed ? 0 : 1,
                         pointerEvents: isCenterSlot && !isJacketRevealed ? 'none' : undefined,
                       }}
@@ -1371,8 +1481,10 @@ function NowPlayingPage() {
 
         {/* Layer 3 (z-20): Stationary interactive tonearm above the sliding vinyls */}
         <div
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center pr-16 pb-28 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ opacity: chromeEntered ? 1 : 0 }}
+          className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center pr-16 pb-28 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isLandscapeExitingToAlbum ? 'duration-150' : 'duration-700'
+          }`}
+          style={{ opacity: chromeEntered && !isLandscapeExitingToAlbum ? 1 : 0 }}
         >
           <div className="relative flex items-center">
             <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
@@ -1505,10 +1617,16 @@ function NowPlayingPage() {
       {/* Unified track/album title + reserved lyrics slot at consistent vertical position across mobile & desktop */}
       <div
         className={`pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom,0px))] z-20 px-7 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none landscape:px-10 landscape:pr-24 ${
-          isRouteExiting ? 'duration-200' : 'duration-700'
+          isLandscapeExitingToAlbum
+            ? 'duration-150'
+            : isRouteExiting
+              ? 'duration-200'
+              : 'duration-700'
         }`}
         ref={trackMetaRef}
-        style={{ opacity: chromeEntered && !isRouteExiting ? 1 : 0 }}
+        style={{
+          opacity: chromeEntered && !isRouteExiting && !isLandscapeExitingToAlbum ? 1 : 0,
+        }}
       >
         <div className="mx-auto w-full max-w-lg landscape:max-w-none">
           {centerAlbum && centerTrack ? (

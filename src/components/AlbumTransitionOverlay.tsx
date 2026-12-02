@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 
 import { VinylSleeveBox } from '#/components/VinylSleeve'
 import {
+  attachCoverCanvasBridge,
   cancelAlbumTransition,
   finishAlbumTransition,
   getActiveAlbumTransition,
@@ -87,10 +88,18 @@ export function AlbumTransitionOverlay() {
   const transitionViewportWidth = transition?.viewport.width ?? 0
   const transitionViewportHeight = transition?.viewport.height ?? 0
   const transitionFadeOut = Boolean(transition?.fadeOut)
+  const transitionCoverCanvas = transition?.coverCanvas ?? null
   const transitionDurationMs = transition?.durationMs ?? DEFAULT_TRANSITION_DURATION_MS
   const isFlat2D = isFlat2DTransition(transition)
   const progress =
     transitionId !== null && progressState.id === transitionId ? progressState.value : 0
+
+  useIsomorphicLayoutEffect(() => {
+    if (!isFlat2D || !transitionCoverCanvas || !flatCoverRef.current) {
+      return
+    }
+    return attachCoverCanvasBridge(flatCoverRef.current, transitionCoverCanvas)
+  }, [isFlat2D, transitionCoverCanvas, transitionId])
 
   // Cancel cleanly only if the user actually leaves the destination route mid-flight
   useEffect(() => {
@@ -164,8 +173,6 @@ export function AlbumTransitionOverlay() {
         if (cancelled) {
           return
         }
-        // Commit final transform/opacity to inline styles before cancelling WAAPI, then
-        // batch clearing the overlay shadow with revealing the destination cover in one commit.
         el.style.transform = toTransform
         el.style.opacity = finalOpacity
         animation.cancel()
@@ -262,8 +269,6 @@ export function AlbumTransitionOverlay() {
       transition.coverUrl ??
       (isOptimizedCoverUnavailable() ? null : getOptimizedCoverUrl(transition.album.cover.key)) ??
       getMediaUrl(transition.album.cover.key)
-    // Match the SOURCE cover's shadow at scale(1); as the cover scales between 380px and 460px,
-    // the shadow scales proportionally (~24px/60px <-> ~28px/72px) to match the destination too.
     const flatShadow =
       transition.direction === 'to-album'
         ? '0 28px 72px rgba(0, 0, 0, 0.32)'
@@ -278,7 +283,7 @@ export function AlbumTransitionOverlay() {
             width: startSize,
             height: startSize,
             borderRadius: `${transition.startPose.borderRadius}px`,
-            backgroundColor: transition.album.theme.accent,
+            backgroundColor: transition.album.theme.dominant,
             boxShadow: isHandingOff ? 'none' : flatShadow,
             opacity: currentOpacity,
             transform: currentTransform,
@@ -305,6 +310,11 @@ export function AlbumTransitionOverlay() {
     : transition.startPose
   const halfSize = pose.size / 2
   const overlayOpacity = transition.fadeOut ? Math.max(0, 1 - progress * 1.15) : 1
+  const shadowVariant =
+    transition.shadowVariant ??
+    (transition.direction === 'to-player-match' || transition.direction === 'to-player-exit'
+      ? 'player'
+      : 'detail')
 
   return (
     <div
@@ -348,6 +358,7 @@ export function AlbumTransitionOverlay() {
             shadeStrength={pose.shadeStrength}
             shadowRotateZ={pose.rotateZ}
             shadowStrength={progress >= 1 ? 0 : pose.shadowStrength}
+            shadowVariant={shadowVariant}
             size={pose.size}
             tiltX={0}
             tiltY={0}

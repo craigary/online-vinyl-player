@@ -1,5 +1,3 @@
-import rawCatalog from '#/data/catalog.json'
-
 export interface CatalogArtist {
   name: string
   slug: string
@@ -29,8 +27,10 @@ export interface Track {
   title: string
   artist?: Array<string>
   duration: number
-  audioKey: string
+  audioKey: string | null
+  audioVersion?: number
   lyricsKey: string | null
+  unavailable?: boolean
 }
 
 export interface Album {
@@ -51,14 +51,76 @@ export interface Catalog {
   albums: Array<Album>
 }
 
-export const catalog: Catalog = rawCatalog
-export const albums: Array<Album> = catalog.albums
+export const DEFAULT_ARTIST_NAME = '李志'
 
-export const albumMap = new Map<string, Album>(albums.map((album) => [album.slug, album]))
+export function isTrackUnavailable(
+  track: Pick<Track, 'unavailable' | 'audioKey'> | null | undefined
+): boolean {
+  return Boolean(!track || track.unavailable || !track.audioKey)
+}
 
-export const trackMap = new Map<string, { album: Album; track: Track }>(
-  albums.flatMap((album) => album.tracks.map((track) => [track.id, { album, track }] as const))
-)
+export function getFirstPlayableTrack(album: Album | null | undefined): Track | null {
+  if (!album) {
+    return null
+  }
+  return album.tracks.find((track) => !isTrackUnavailable(track)) ?? null
+}
+
+export function getFirstPlayableEntry(
+  albumList: ReadonlyArray<Album>
+): { album: Album; track: Track } | null {
+  for (const album of albumList) {
+    const track = getFirstPlayableTrack(album)
+    if (track) {
+      return { album, track }
+    }
+  }
+  return null
+}
+
+export function getPlayablePlaylistItems(
+  albumList: ReadonlyArray<Album>
+): Array<{ album: Album; track: Track }> {
+  const items: Array<{ album: Album; track: Track }> = []
+  for (const album of albumList) {
+    for (const track of album.tracks) {
+      if (!isTrackUnavailable(track)) {
+        items.push({ album, track })
+      }
+    }
+  }
+  return items
+}
+
+let clientCatalog: Catalog | null = null
+let clientAlbums: Array<Album> = []
+let clientAlbumMap = new Map<string, Album>()
+
+/**
+ * Sync the region-filtered catalog into a browser-only store for imperative
+ * client modules (audio player, shelf state, cover preloader).
+ * Never mutates module state on the server so concurrent SSR requests stay isolated.
+ */
+export function syncClientCatalog(nextCatalog: Catalog): void {
+  if (typeof window === 'undefined' || clientCatalog === nextCatalog) {
+    return
+  }
+  clientCatalog = nextCatalog
+  clientAlbums = nextCatalog.albums
+  clientAlbumMap = new Map(nextCatalog.albums.map((album) => [album.slug, album]))
+}
+
+export function getClientCatalog(): Catalog | null {
+  return typeof window !== 'undefined' ? clientCatalog : null
+}
+
+export function getClientAlbums(): Array<Album> {
+  return typeof window !== 'undefined' ? clientAlbums : []
+}
+
+export function getClientAlbum(slug: string): Album | null {
+  return typeof window !== 'undefined' ? (clientAlbumMap.get(slug) ?? null) : null
+}
 
 const MEDIA_BASE_URL = (import.meta.env.VITE_MEDIA_BASE_URL ?? '').replace(/\/+$/, '')
 const SITE_URL = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/+$/, '')
@@ -102,11 +164,32 @@ export function encodeR2Key(key: string): string {
     .join('/')
 }
 
-export function getMediaUrl(key: string): string | null {
-  if (!MEDIA_BASE_URL) {
+export function getMediaUrl(key: string | null | undefined): string | null {
+  if (!MEDIA_BASE_URL || !key) {
     return null
   }
   return `${MEDIA_BASE_URL}/${encodeR2Key(key)}`
+}
+
+export function getTrackAudioVersion(
+  track: Pick<Track, 'audioVersion'> | null | undefined
+): number {
+  const version = track?.audioVersion
+  return typeof version === 'number' && Number.isFinite(version) && version > 0 ? version : 1
+}
+
+export function getTrackAudioUrl(
+  track: Pick<Track, 'audioKey' | 'audioVersion' | 'unavailable'> | null | undefined
+): string | null {
+  if (!track || isTrackUnavailable(track)) {
+    return null
+  }
+  const baseUrl = getMediaUrl(track.audioKey)
+  if (!baseUrl) {
+    return null
+  }
+  const version = getTrackAudioVersion(track)
+  return version > 1 ? `${baseUrl}?v=${version}` : baseUrl
 }
 
 export function getAlbumOgKey(albumSlug: string): string {
@@ -224,7 +307,7 @@ export function preloadAllAlbumCovers(centerIndex = 0): () => void {
     }
     coverPreloadStarted = true
 
-    const queue = albums
+    const queue = clientAlbums
       .map((album, index) => ({ album, dist: Math.abs(index - centerIndex), index }))
       .sort((a, b) => a.dist - b.dist || a.index - b.index)
       .map((item) => item.album)
@@ -290,7 +373,7 @@ interface ShelfReturnState {
 }
 
 const shelfReturnState: ShelfReturnState = {
-  offset: Math.min(4, Math.max(0, albums.length - 1)),
+  offset: 4,
   albumSlug: null,
   returning: false,
 }
@@ -300,10 +383,10 @@ export function getSavedShelfOffset(): number {
 }
 
 export function saveShelfBeforeAlbumOpen(offset: number, albumSlug: string): void {
-  if (albums.length === 0) {
+  if (clientAlbums.length === 0) {
     return
   }
-  shelfReturnState.offset = Math.min(albums.length - 1, Math.max(0, offset))
+  shelfReturnState.offset = Math.min(clientAlbums.length - 1, Math.max(0, offset))
   shelfReturnState.albumSlug = albumSlug
   shelfReturnState.returning = false
 }
@@ -312,7 +395,7 @@ export function ensureShelfStateForDirectAlbumVisit(albumSlug: string): void {
   if (shelfReturnState.albumSlug === albumSlug) {
     return
   }
-  const index = albums.findIndex((item) => item.slug === albumSlug)
+  const index = clientAlbums.findIndex((item) => item.slug === albumSlug)
   if (index !== -1) {
     shelfReturnState.offset = index
     shelfReturnState.albumSlug = albumSlug

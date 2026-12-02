@@ -13,16 +13,17 @@ import {
 } from '#/lib/albumTransition'
 import { playTrack, togglePlayPause, useAudioPlayerMeta } from '#/lib/audioPlayer'
 import {
-  albumMap,
-  albums,
+  getFirstPlayableEntry,
   getMediaUrl,
   getOptimizedCoverUrl,
   isOptimizedCoverUnavailable,
 } from '#/lib/catalog'
+import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
 import { useGyroPermission, useReducedMotion } from '#/lib/gyroPermission'
 
 export function PlayerDock() {
+  const { albumMap, albums } = useCatalog()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
@@ -48,8 +49,9 @@ export function PlayerDock() {
     : isDarkSurface
       ? 'rgba(255, 255, 255, 0.94)'
       : 'rgba(18, 18, 22, 0.9)'
-  const firstAlbum = albums[0] ?? null
-  const firstTrack = firstAlbum?.tracks[0] ?? null
+  const firstPlayable = getFirstPlayableEntry(albums)
+  const firstAlbum = firstPlayable?.album ?? null
+  const firstTrack = firstPlayable?.track ?? null
   const canTogglePlay = Boolean(playingAlbum) || (isPlayer && Boolean(firstAlbum && firstTrack))
 
   const coverUrl = playingAlbum

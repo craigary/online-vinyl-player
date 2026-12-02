@@ -12,21 +12,25 @@ import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
 import { OverlayScrollArea } from '#/components/OverlayScrollArea'
 import {
+  attachCoverCanvasBridge,
   cancelAlbumTransition,
+  captureCoverCanvas,
+  captureElementFlipPose,
+  clearJacketFlip,
   completeAlbumTransitionSetup,
   consumeExitingPlayer,
   getActiveAlbumTransition,
+  peekJacketFlip,
   rectToDetailSleevePose,
   registerAlbumReturnHandler,
   registerAlbumToPlayerHandler,
   resolveDetailTargetAngles,
   startAlbumTransition,
+  startJacketFlip,
 } from '#/lib/albumTransition'
 import { playTrack, togglePlayPause, useAudioPlayerMeta } from '#/lib/audioPlayer'
 import {
-  albumMap,
-  albums,
-  catalog,
+  DEFAULT_ARTIST_NAME,
   computeStageMetrics,
   ensureShelfStateForDirectAlbumVisit,
   formatAlbumDuration,
@@ -34,18 +38,23 @@ import {
   formatTrackDuration,
   getAbsoluteSiteUrl,
   getAlbumOgUrl,
+  getClientAlbum,
+  getClientCatalog,
+  getFirstPlayableTrack,
   getMediaUrl,
   getOptimizedCoverUrl,
   getSavedShelfOffset,
   getTrackOgUrl,
   isCoverUrlLoaded,
   isOptimizedCoverUnavailable,
+  isTrackUnavailable,
   markCoverUrlLoaded,
   markOptimizedCoverUnavailable,
   markReturningToShelf,
   preloadAllAlbumCovers,
   type Track,
 } from '#/lib/catalog'
+import { getRegionalAlbumFn, useCatalog } from '#/lib/catalogContext'
 import { claimDocumentBackground } from '#/lib/colorScheme'
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
@@ -62,17 +71,29 @@ export const Route = createFileRoute('/album/$albumSlug')({
     track: search.track,
   }),
   loader: ({ params, deps }) => {
-    const album = albumMap.get(params.albumSlug)
-    if (!album) {
-      throw notFound()
+    const clientCatalog = getClientCatalog()
+    if (clientCatalog) {
+      const album = getClientAlbum(params.albumSlug)
+      if (!album) {
+        throw notFound()
+      }
+      const sharedTrack = deps.track
+        ? (album.tracks.find((track) => track.id === deps.track) ?? null)
+        : null
+      return { album, artistName: clientCatalog.artist.name, sharedTrack }
     }
-    const sharedTrack = deps.track
-      ? (album.tracks.find((track) => track.id === deps.track) ?? null)
-      : null
-    return { album, sharedTrack }
+    return getRegionalAlbumFn({ data: params.albumSlug }).then((result) => {
+      if (!result.album) {
+        throw notFound()
+      }
+      const sharedTrack = deps.track
+        ? (result.album.tracks.find((track) => track.id === deps.track) ?? null)
+        : null
+      return { album: result.album, artistName: result.artistName, sharedTrack }
+    })
   },
   head: ({ loaderData }) => {
-    const siteTitle = `${catalog.artist.name} FM`
+    const siteTitle = `${loaderData?.artistName ?? DEFAULT_ARTIST_NAME} FM`
     if (!loaderData) {
       return { meta: [{ title: siteTitle }] }
     }
@@ -120,10 +141,12 @@ export const Route = createFileRoute('/album/$albumSlug')({
 function AlbumDetailPage() {
   const { album } = Route.useLoaderData()
   const { track: sharedTrackParam } = Route.useSearch()
+  const { albums, catalog } = useCatalog()
   const navigate = useNavigate()
   const player = useAudioPlayerMeta()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const coverButtonRef = useRef<HTMLButtonElement>(null)
+  const coverMediaRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const descriptionRef = useRef<HTMLParagraphElement>(null)
   const highlightedTrackRef = useRef<HTMLLIElement>(null)
@@ -131,11 +154,19 @@ function AlbumDetailPage() {
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [dismissedSharedKey, setDismissedSharedKey] = useState<string | null>(null)
 
+  const [incomingFlip] = useState(() => peekJacketFlip('to-album', album.slug))
+  const hasIncomingFlip = incomingFlip !== null
   const [hasIncomingTransition] = useState(() => {
+    if (hasIncomingFlip) {
+      return false
+    }
     const tr = getActiveAlbumTransition()
     return Boolean(tr && tr.direction === 'to-album' && tr.album.slug === album.slug)
   })
   const [hasPlayerHighlightFadeOut] = useState(() => {
+    if (hasIncomingFlip) {
+      return true
+    }
     const tr = getActiveAlbumTransition()
     return Boolean(
       tr &&
@@ -145,11 +176,11 @@ function AlbumDetailPage() {
     )
   })
   const [hasFromPlayerFade] = useState(() =>
-    Boolean(!hasIncomingTransition && consumeExitingPlayer())
+    Boolean(!hasIncomingFlip && !hasIncomingTransition && consumeExitingPlayer())
   )
   const [isCoverRevealed, setIsCoverRevealed] = useState(() => !hasIncomingTransition)
   const [isContentEntered, setIsContentEntered] = useState(
-    () => !hasIncomingTransition && !hasFromPlayerFade
+    () => !hasIncomingFlip && !hasIncomingTransition && !hasFromPlayerFade
   )
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
@@ -163,13 +194,17 @@ function AlbumDetailPage() {
 
   const isPlayingThisAlbum = player.albumSlug === album.slug
   const isActivelyPlayingThisAlbum = isPlayingThisAlbum && player.isPlaying
+  const firstPlayableTrack = getFirstPlayableTrack(album)
+  const canPlayAlbum = Boolean(firstPlayableTrack || isPlayingThisAlbum)
   const sharedTrack = sharedTrackParam
     ? (album.tracks.find((track) => track.id === sharedTrackParam) ?? null)
     : null
   const sharedTrackKey = sharedTrack ? `${album.slug}:${sharedTrack.id}` : null
   const highlightedTrack = sharedTrack && sharedTrackKey !== dismissedSharedKey ? sharedTrack : null
-  const isActivelyPlayingTarget = highlightedTrack
-    ? isActivelyPlayingThisAlbum && player.trackId === highlightedTrack.id
+  const playableHighlightedTrack =
+    highlightedTrack && !isTrackUnavailable(highlightedTrack) ? highlightedTrack : null
+  const isActivelyPlayingTarget = playableHighlightedTrack
+    ? isActivelyPlayingThisAlbum && player.trackId === playableHighlightedTrack.id
     : isActivelyPlayingThisAlbum
   const albumDescription = album.description.trim()
   const albumDescriptionParagraphs = albumDescription
@@ -310,12 +345,12 @@ function AlbumDetailPage() {
   } as CSSProperties
 
   const handlePlayAlbum = useCallback(() => {
-    if (highlightedTrack) {
+    if (playableHighlightedTrack) {
       setDismissedSharedKey(sharedTrackKey)
-      if (isPlayingThisAlbum && player.trackId === highlightedTrack.id) {
+      if (isPlayingThisAlbum && player.trackId === playableHighlightedTrack.id) {
         togglePlayPause()
       } else {
-        playTrack(album, highlightedTrack)
+        playTrack(album, playableHighlightedTrack)
       }
       return
     }
@@ -323,14 +358,26 @@ function AlbumDetailPage() {
       togglePlayPause()
       return
     }
-    const firstTrack = album.tracks[0]
-    if (firstTrack) {
-      playTrack(album, firstTrack)
+    if (firstPlayableTrack) {
+      if (sharedTrackKey) {
+        setDismissedSharedKey(sharedTrackKey)
+      }
+      playTrack(album, firstPlayableTrack)
     }
-  }, [album, highlightedTrack, isPlayingThisAlbum, player.trackId, sharedTrackKey])
+  }, [
+    album,
+    firstPlayableTrack,
+    isPlayingThisAlbum,
+    playableHighlightedTrack,
+    player.trackId,
+    sharedTrackKey,
+  ])
 
   const handleSelectTrack = useCallback(
     (track: Track) => {
+      if (isTrackUnavailable(track)) {
+        return
+      }
       if (sharedTrackKey) {
         setDismissedSharedKey(sharedTrackKey)
       }
@@ -360,6 +407,8 @@ function AlbumDetailPage() {
       const distance = index >= 0 ? index - savedOffset : 0
       const startAngles = resolveDetailTargetAngles(metrics.orientation)
 
+      const resolvedCoverUrl = imgRef.current?.currentSrc || coverUrl
+
       setIsCoverRevealed(false)
       startAlbumTransition({
         direction: 'to-home',
@@ -369,7 +418,7 @@ function AlbumDetailPage() {
         viewport,
         perspective: metrics.perspective,
         distance,
-        coverUrl,
+        coverUrl: resolvedCoverUrl,
         imageLoaded,
         startPose: rectToDetailSleevePose({
           rect,
@@ -381,7 +430,7 @@ function AlbumDetailPage() {
     }
 
     void navigate({ to: '/' })
-  }, [album, coverUrl, imageLoaded, navigate])
+  }, [album, albums, catalog.artist.name, coverUrl, imageLoaded, navigate])
 
   const returnToCoverflowRef = useRef(returnToCoverflow)
   useIsomorphicLayoutEffect(() => {
@@ -407,20 +456,42 @@ function AlbumDetailPage() {
         const startAngles = resolveDetailTargetAngles(metrics.orientation)
         const isMatchedLandscape =
           playingAlbumSlug === album.slug && metrics.orientation === 'landscape'
+        const resolvedCoverUrl = imgRef.current?.currentSrc || coverUrl
+        if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+          markCoverUrlLoaded(resolvedCoverUrl)
+          markCoverUrlLoaded(coverUrl)
+        }
+
+        const coverCanvas = captureCoverCanvas(imgRef.current)
+
+        if (isMatchedLandscape) {
+          const flipPose = captureElementFlipPose(coverEl)
+          if (flipPose.size > 0) {
+            startJacketFlip({
+              direction: 'to-player',
+              albumSlug: album.slug,
+              coverCanvas,
+              ...flipPose,
+            })
+            void navigate({ to: '/player' })
+            return
+          }
+        }
 
         setIsCoverRevealed(false)
         startAlbumTransition({
-          direction: isMatchedLandscape ? 'to-player-match' : 'to-player-exit',
+          direction: 'to-player-exit',
           album,
           artistName: catalog.artist.name,
           orientation: metrics.orientation,
           viewport,
           perspective: metrics.perspective,
           distance,
-          coverUrl,
+          coverUrl: resolvedCoverUrl,
+          coverCanvas,
           imageLoaded,
-          durationMs: isMatchedLandscape ? 560 : 620,
-          fadeOut: !isMatchedLandscape,
+          durationMs: 620,
+          fadeOut: true,
           startPose: rectToDetailSleevePose({
             rect,
             viewport,
@@ -432,7 +503,7 @@ function AlbumDetailPage() {
 
       void navigate({ to: '/player' })
     },
-    [album, coverUrl, imageLoaded, navigate]
+    [album, albums, catalog.artist.name, coverUrl, imageLoaded, navigate]
   )
 
   const goToPlayerRef = useRef(goToPlayer)
@@ -443,6 +514,50 @@ function AlbumDetailPage() {
   useIsomorphicLayoutEffect(() => {
     window.scrollTo(0, 0)
     const coverEl = coverButtonRef.current
+
+    if (incomingFlip && coverEl) {
+      clearJacketFlip(incomingFlip.id)
+      const cleanupCanvas = coverMediaRef.current
+        ? attachCoverCanvasBridge(coverMediaRef.current, incomingFlip.coverCanvas)
+        : null
+      let flipAnimation: Animation | null = null
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const destRect = coverEl.getBoundingClientRect()
+      const destSize = coverEl.offsetWidth || destRect.width
+      if (!reducedMotion && destSize > 0 && typeof coverEl.animate === 'function') {
+        const dx = incomingFlip.centerX - (destRect.left + destRect.width / 2)
+        const dy = incomingFlip.centerY - (destRect.top + destRect.height / 2)
+        const scale = incomingFlip.size / destSize
+        flipAnimation = coverEl.animate(
+          [
+            {
+              transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) rotate(${incomingFlip.rotateZ.toFixed(2)}deg) scale(${scale.toFixed(5)})`,
+            },
+            {
+              transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)',
+            },
+          ],
+          {
+            duration: 560,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          }
+        )
+      }
+
+      let innerRafId = 0
+      const outerRafId = window.requestAnimationFrame(() => {
+        innerRafId = window.requestAnimationFrame(() => {
+          setIsContentEntered(true)
+        })
+      })
+      return () => {
+        cleanupCanvas?.()
+        flipAnimation?.cancel()
+        window.cancelAnimationFrame(outerRafId)
+        window.cancelAnimationFrame(innerRafId)
+      }
+    }
+
     if (!hasIncomingTransition || !coverEl) {
       setIsCoverRevealed(true)
       if (!hasFromPlayerFade) {
@@ -497,7 +612,7 @@ function AlbumDetailPage() {
       window.cancelAnimationFrame(outerRafId)
       window.cancelAnimationFrame(innerRafId)
     }
-  }, [album.slug, hasFromPlayerFade, hasIncomingTransition])
+  }, [album.slug, hasFromPlayerFade, hasIncomingTransition, incomingFlip])
 
   useEffect(() => {
     ensureShelfStateForDirectAlbumVisit(album.slug)
@@ -577,13 +692,13 @@ function AlbumDetailPage() {
   useEffect(() => {
     const albumIndex = albums.findIndex((item) => item.slug === album.slug)
     return preloadAllAlbumCovers(albumIndex >= 0 ? albumIndex : 0)
-  }, [album.slug])
+  }, [album.slug, albums])
 
   useEffect(() => {
     return claimDocumentBackground(album.theme.dominant, {
-      immediate: !hasIncomingTransition && !hasFromPlayerFade,
+      immediate: !hasIncomingFlip && !hasIncomingTransition && !hasFromPlayerFade,
     })
-  }, [album.theme.dominant, hasFromPlayerFade, hasIncomingTransition])
+  }, [album.theme.dominant, hasFromPlayerFade, hasIncomingFlip, hasIncomingTransition])
 
   return (
     <main
@@ -605,7 +720,7 @@ function AlbumDetailPage() {
       ) : null}
       <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-3.5 pt-[calc(max(16px,env(safe-area-inset-top,0px))+52px)] pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] landscape:h-full landscape:flex-row landscape:items-center landscape:gap-12 landscape:px-12 landscape:py-10 landscape:pr-24">
         {/* Left (landscape) / Top (portrait): Centered Cover + Single Play Button */}
-        <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:w-[42%]">
+        <section className="flex shrink-0 flex-col items-center justify-center landscape:relative landscape:z-10 landscape:w-[42%]">
           <button
             aria-label={`返回封面墙（${album.title}）`}
             className={`group relative aspect-square w-[min(74dvw,320px)] cursor-pointer rounded-md border-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-4 active:scale-[0.98] landscape:w-[min(36dvw,56dvh,380px)] ${
@@ -625,8 +740,9 @@ function AlbumDetailPage() {
           >
             <div
               className="relative h-full w-full overflow-hidden rounded-md"
+              ref={coverMediaRef}
               style={{
-                backgroundColor: album.theme.accent,
+                backgroundColor: album.theme.dominant,
               }}
             >
               {!imageLoaded ? (
@@ -691,6 +807,7 @@ function AlbumDetailPage() {
           >
             <LiquidGlassButton
               className="min-w-36 font-medium tracking-wide"
+              disabled={!canPlayAlbum}
               icon={playButtonIcon}
               onClick={handlePlayAlbum}
               size="lg"
@@ -731,6 +848,7 @@ function AlbumDetailPage() {
             >
               <LiquidGlassButton
                 className="min-w-36 font-medium tracking-wide"
+                disabled={!canPlayAlbum}
                 icon={playButtonIcon}
                 onClick={handlePlayAlbum}
                 size="lg"
@@ -810,7 +928,9 @@ function AlbumDetailPage() {
                 ) : null}
                 <ol className="m-0 list-none p-0">
                   {group.tracks.map(({ track, revealIndex }, idx) => {
-                    const isCurrentTrack = isPlayingThisAlbum && player.trackId === track.id
+                    const isUnavailable = isTrackUnavailable(track)
+                    const isCurrentTrack =
+                      !isUnavailable && isPlayingThisAlbum && player.trackId === track.id
                     const isTrackPlaying = isCurrentTrack && player.isPlaying
                     const isSharedHighlight = Boolean(
                       highlightedTrack && highlightedTrack.id === track.id && !isCurrentTrack
@@ -824,6 +944,7 @@ function AlbumDetailPage() {
                         className="album-reveal track-row"
                         data-active={isRowHighlighted || undefined}
                         data-entered={isContentEntered}
+                        data-unavailable={isUnavailable || undefined}
                         key={track.id}
                         ref={sharedTrack?.id === track.id ? highlightedTrackRef : undefined}
                         style={revealDelay(
@@ -839,7 +960,13 @@ function AlbumDetailPage() {
                           />
                         ) : null}
                         <button
-                          className={`flex w-full cursor-pointer items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${rowHoverClass}`}
+                          aria-disabled={isUnavailable || undefined}
+                          aria-label={
+                            isUnavailable ? `${track.title}，当前地区暂不可播放` : undefined
+                          }
+                          className={`flex w-full items-center gap-4 rounded-lg border-0 bg-transparent px-2.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+                            isUnavailable ? 'cursor-not-allowed' : `cursor-pointer ${rowHoverClass}`
+                          }`}
                           onClick={() => handleSelectTrack(track)}
                           style={{
                             outlineColor: textColor,
@@ -850,11 +977,17 @@ function AlbumDetailPage() {
                                 : undefined,
                             boxShadow: isSharedHighlight ? sharedRowRing : undefined,
                           }}
+                          tabIndex={isUnavailable ? -1 : undefined}
+                          title={isUnavailable ? '当前地区暂不可播放' : undefined}
                           type="button"
                         >
                           <span
-                            className="flex w-6 shrink-0 items-center justify-start text-sm tabular-nums"
-                            style={{ color: isRowHighlighted ? textColor : mutedColor }}
+                            className={`flex w-6 shrink-0 items-center justify-start text-sm tabular-nums ${
+                              isUnavailable ? 'opacity-40' : ''
+                            }`}
+                            style={{
+                              color: isRowHighlighted && !isUnavailable ? textColor : mutedColor,
+                            }}
                           >
                             {isCurrentTrack ? (
                               <span
@@ -881,11 +1014,17 @@ function AlbumDetailPage() {
                               String(track.trackNumber).padStart(2, '0')
                             )}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
+                          <span
+                            className={`min-w-0 flex-1 truncate text-[15px] font-medium ${
+                              isUnavailable ? 'opacity-40' : ''
+                            }`}
+                          >
                             {track.title}
                           </span>
                           <span
-                            className="shrink-0 text-sm tabular-nums"
+                            className={`shrink-0 text-sm tabular-nums ${
+                              isUnavailable ? 'opacity-40' : ''
+                            }`}
                             style={{ color: mutedColor }}
                           >
                             {formatTrackDuration(track.duration)}

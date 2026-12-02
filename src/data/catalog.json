@@ -169,6 +169,7 @@
           "discNumber": 1,
           "title": "广场",
           "duration": 251.4,
+          "blockedRegions": ["CN"],
           "audioKey": "2007 - 梵高先生 (B&BⅡ)/05 广场.m4a",
           "lyricsKey": "2007 - 梵高先生 (B&BⅡ)/05 广场.lrc"
         },
@@ -316,6 +317,7 @@
           "discNumber": 1,
           "title": "人民不需要自由",
           "duration": 279.1,
+          "blockedRegions": ["CN"],
           "audioKey": "2006 - Has Man A Future_ (这个世界会好吗)/10 人民不需要自由.m4a",
           "lyricsKey": "2006 - Has Man A Future_ (这个世界会好吗)/10 人民不需要自由.lrc"
         }
@@ -712,6 +714,7 @@
           "discNumber": 1,
           "title": "广场",
           "duration": 240.8,
+          "blockedRegions": ["CN"],
           "audioKey": "2010 - 二零零九年十月十六日事件 (1016)/1-05 广场.m4a",
           "lyricsKey": null
         },
@@ -1508,6 +1511,7 @@
           "discNumber": 2,
           "title": "人民不需要自由",
           "duration": 487.8,
+          "blockedRegions": ["CN"],
           "audioKey": "2013 - 108个关键词/2-07 人民不需要自由.mp3",
           "lyricsKey": "2013 - 108个关键词/2-07 人民不需要自由.lrc"
         },
@@ -1820,6 +1824,7 @@
           "discNumber": 1,
           "title": "好威武支持有希望",
           "duration": 360.1,
+          "blockedRegions": ["CN"],
           "audioKey": "2014 - 1701/07 好威武支持有希望.m4a",
           "lyricsKey": "2014 - 1701/07 好威武支持有希望.lrc"
         },

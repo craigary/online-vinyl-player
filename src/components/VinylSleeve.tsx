@@ -40,6 +40,7 @@ export interface VinylSleeveBoxProps {
   shadeStrength?: number
   shadowStrength?: number
   shadowRotateZ?: number
+  shadowVariant?: 'detail' | 'player'
   imperativeRef?: Ref<VinylSleeveBoxHandle>
   onSelect?: () => void
 }
@@ -87,6 +88,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   shadeStrength = 1,
   shadowStrength = 0,
   shadowRotateZ = 0,
+  shadowVariant = 'detail',
   imperativeRef,
 }: VinylSleeveBoxProps) {
   const imgRef = useRef<HTMLImageElement>(null)
@@ -227,11 +229,14 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   const halfSize = size / 2
   const faceVisibility = opacity <= 0.002 ? 'hidden' : undefined
   const shadowRad = (shadowRotateZ * Math.PI) / 180
-  const shadowOffsetX = (24 * Math.sin(shadowRad)).toFixed(2)
-  const shadowOffsetY = (24 * Math.cos(shadowRad)).toFixed(2)
+  const isPlayerShadow = shadowVariant === 'player'
+  const shadowOffsetX = isPlayerShadow ? '0' : (24 * Math.sin(shadowRad)).toFixed(2)
+  const shadowOffsetY = isPlayerShadow ? '28' : (24 * Math.cos(shadowRad)).toFixed(2)
+  const shadowBlur = isPlayerShadow ? 72 : 60
+  const shadowAlpha = isPlayerShadow ? 0.32 : 0.28
   const detailShadow =
     shadowStrength > 0.01
-      ? `, ${shadowOffsetX}px ${shadowOffsetY}px 60px rgba(0, 0, 0, ${(0.28 * shadowStrength).toFixed(3)})`
+      ? `, ${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px rgba(0, 0, 0, ${(shadowAlpha * shadowStrength).toFixed(3)})`
       : ''
 
   useImperativeHandle(

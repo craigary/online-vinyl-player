@@ -552,9 +552,9 @@ body {
 }
 
 @media (hover: hover) {
-  .track-row:has(> button:hover) > .track-divider,
-  .track-row:has(> button:hover) + .track-row > .track-divider-top,
-  .track-disc-group:has(.track-row:last-child > button:hover)
+  .track-row:not([data-unavailable='true']):has(> button:hover) > .track-divider,
+  .track-row:not([data-unavailable='true']):has(> button:hover) + .track-row > .track-divider-top,
+  .track-disc-group:has(.track-row:last-child:not([data-unavailable='true']) > button:hover)
     + .track-disc-group
     .track-divider-disc {
     opacity: 0;
@@ -632,6 +632,41 @@ dialog.app-modal::backdrop {
   dialog.app-modal,
   dialog.app-modal::backdrop {
     transition-duration: 100ms;
+  }
+}
+
+/* Modal tablist & active tab underline (forced-colors safe, zero layout shift) */
+.modal-tablist {
+  display: flex;
+  gap: 1.5rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--modal-text) 12%, transparent);
+}
+
+.modal-tab {
+  position: relative;
+  flex: none;
+  padding: 0 0 0.625rem;
+  border: 0;
+  background: transparent;
+  color: var(--modal-subtitle);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 150ms ease;
+
+  &:hover {
+    color: var(--modal-text);
+  }
+
+  &[aria-selected='true'] {
+    color: var(--modal-text);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -1px;
+      border-block-end: 2px solid currentColor;
+    }
   }
 }
 

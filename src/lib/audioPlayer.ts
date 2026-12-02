@@ -1,10 +1,29 @@
 import { useSyncExternalStore } from 'react'
 
-import { albumMap, albums, catalog, getMediaUrl, type Album, type Track } from '#/lib/catalog'
+import {
+  cacheTrackAudio,
+  getCachedTrackMedia,
+  hasCachedTrackAudio,
+  updateCachedTrackLyrics,
+  warmAudioCacheIndex,
+} from '#/lib/audioCache'
+import {
+  DEFAULT_ARTIST_NAME,
+  getClientAlbum,
+  getClientAlbums,
+  getClientCatalog,
+  getMediaUrl,
+  getTrackAudioUrl,
+  getTrackAudioVersion,
+  isTrackUnavailable,
+  type Album,
+  type Track,
+} from '#/lib/catalog'
 import {
   findActiveLyricIndex,
   getCachedTrackLyrics,
   loadTrackLyrics,
+  seedCachedTrackLyrics,
   type LyricLine,
 } from '#/lib/lyrics'
 
@@ -46,11 +65,17 @@ const initialMetaState: AudioPlayerMetaState = {
 
 const STORAGE_KEY = 'vinyl-player-playback-v1'
 const PERSIST_INTERVAL_MS = 2000
+const CACHE_AFTER_PLAY_MS = 12_000
 
 let state: AudioPlayerState = initialState
 let metaState: AudioPlayerMetaState = initialMetaState
 let audioEl: HTMLAudioElement | null = null
 let loadedAudioUrl: string | null = null
+let loadedTrackCacheKey: string | null = null
+let activeBlobUrl: string | null = null
+let cacheScheduleTimerId: number | null = null
+let cacheAbortController: AbortController | null = null
+let cacheCandidate: { trackId: string; version: number; audioUrl: string } | null = null
 let pendingSeekTime: number | null = null
 let playRequestId = 0
 let isSwitchingSource = false
@@ -105,11 +130,83 @@ function handleVisibilityChange(): void {
   syncMediaSessionPositionState()
 }
 
+function revokeActiveBlobUrl(): void {
+  if (activeBlobUrl) {
+    URL.revokeObjectURL(activeBlobUrl)
+    activeBlobUrl = null
+  }
+}
+
+function cancelScheduledCaching(): void {
+  if (cacheScheduleTimerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(cacheScheduleTimerId)
+    cacheScheduleTimerId = null
+  }
+  if (cacheAbortController) {
+    cacheAbortController.abort()
+    cacheAbortController = null
+  }
+  cacheCandidate = null
+}
+
+function flushTrackCacheNow(): void {
+  if (!cacheCandidate) {
+    return
+  }
+  const candidate = cacheCandidate
+  if (cacheScheduleTimerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(cacheScheduleTimerId)
+    cacheScheduleTimerId = null
+  }
+  cacheCandidate = null
+  if (cacheAbortController) {
+    cacheAbortController.abort()
+  }
+  const controller = new AbortController()
+  cacheAbortController = controller
+  void cacheTrackAudio({
+    audioUrl: candidate.audioUrl,
+    lyrics: getCachedTrackLyrics(candidate.trackId) ?? null,
+    signal: controller.signal,
+    trackId: candidate.trackId,
+    version: candidate.version,
+  }).finally(() => {
+    if (cacheAbortController === controller) {
+      cacheAbortController = null
+    }
+  })
+}
+
+function scheduleTrackCaching(track: Track, audioUrl: string): void {
+  cancelScheduledCaching()
+  if (typeof window === 'undefined' || isTrackUnavailable(track)) {
+    return
+  }
+  const version = getTrackAudioVersion(track)
+  if (hasCachedTrackAudio(track.id, version)) {
+    return
+  }
+  cacheCandidate = {
+    audioUrl,
+    trackId: track.id,
+    version,
+  }
+  cacheScheduleTimerId = window.setTimeout(() => {
+    cacheScheduleTimerId = null
+    if (state.isPlaying && state.trackId === track.id) {
+      flushTrackCacheNow()
+    } else {
+      cacheCandidate = null
+    }
+  }, CACHE_AFTER_PLAY_MS)
+}
+
 function bindPersistenceLifecycle(): void {
   if (lifecycleBound || typeof window === 'undefined') {
     return
   }
   lifecycleBound = true
+  warmAudioCacheIndex()
   window.addEventListener('pagehide', flushPersistedPlayback)
   window.addEventListener('beforeunload', flushPersistedPlayback)
   document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -142,9 +239,9 @@ function restorePersistedPlayback(): void {
     if (typeof parsed.albumSlug !== 'string' || typeof parsed.trackId !== 'string') {
       return
     }
-    const album = albumMap.get(parsed.albumSlug)
+    const album = getClientAlbum(parsed.albumSlug)
     const track = album?.tracks.find((item) => item.id === parsed.trackId)
-    if (!album || !track) {
+    if (!album || !track || isTrackUnavailable(track)) {
       return
     }
     const rawTime =
@@ -255,10 +352,7 @@ function getAudioElement(): HTMLAudioElement | null {
     audioEl = new Audio()
     audioEl.preload = 'metadata'
     audioEl.addEventListener('timeupdate', () => {
-      if (!audioEl) {
-        return
-      }
-      if (pendingSeekTime !== null) {
+      if (!audioEl || !isLoadedAudioCurrent() || pendingSeekTime !== null) {
         return
       }
       setState({
@@ -269,7 +363,7 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionMetadata()
     })
     audioEl.addEventListener('loadedmetadata', () => {
-      if (!audioEl) {
+      if (!audioEl || !isLoadedAudioCurrent()) {
         return
       }
       applyPendingSeek(audioEl)
@@ -282,14 +376,14 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('durationchange', () => {
-      if (!audioEl || !Number.isFinite(audioEl.duration)) {
+      if (!audioEl || !isLoadedAudioCurrent() || !Number.isFinite(audioEl.duration)) {
         return
       }
       setState({ duration: audioEl.duration })
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('seeked', () => {
-      if (!audioEl) {
+      if (!audioEl || !isLoadedAudioCurrent()) {
         return
       }
       setState({ currentTime: audioEl.currentTime })
@@ -297,17 +391,23 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('ratechange', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
       syncMediaSessionMetadata()
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('playing', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
       setState({ isPlaying: true, isLoading: false, error: null })
       persistPlayback(true)
       syncMediaSessionMetadata()
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('pause', () => {
-      if (!audioEl || isSwitchingSource || !audioEl.paused) {
+      if (!audioEl || isSwitchingSource || !isLoadedAudioCurrent() || !audioEl.paused) {
         return
       }
       if (audioEl.readyState === 0 && state.isLoading && state.isPlaying) {
@@ -320,17 +420,31 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('canplay', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
       if (state.isLoading) {
         setState({ isLoading: false })
       }
     })
     audioEl.addEventListener('waiting', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
       setState({ isLoading: true })
     })
     audioEl.addEventListener('ended', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
+      flushTrackCacheNow()
       playNextTrack()
     })
     audioEl.addEventListener('error', () => {
+      if (!isLoadedAudioCurrent()) {
+        return
+      }
+      cancelScheduledCaching()
       setState({ isPlaying: false, isLoading: false, error: '音频加载失败' })
       clearLyricSyncTimer()
       syncMediaSessionPositionState()
@@ -343,23 +457,39 @@ function getActiveTrackContext(): { album: Album; track: Track } | null {
   if (!state.albumSlug || !state.trackId) {
     return null
   }
-  const album = albumMap.get(state.albumSlug)
+  const album = getClientAlbum(state.albumSlug)
   const track = album?.tracks.find((item) => item.id === state.trackId)
-  if (!album || !track) {
+  if (!album || !track || isTrackUnavailable(track)) {
     return null
   }
   return { album, track }
 }
 
+function isLoadedAudioCurrent(): boolean {
+  if (!audioEl || !audioEl.src || !loadedAudioUrl || !loadedTrackCacheKey) {
+    return false
+  }
+  const ctx = getActiveTrackContext()
+  if (!ctx) {
+    return false
+  }
+  return `${ctx.track.id}:${getTrackAudioVersion(ctx.track)}` === loadedTrackCacheKey
+}
+
 function getPlaybackCurrentTime(): number {
-  if (audioEl && audioEl.src && pendingSeekTime === null) {
+  if (isLoadedAudioCurrent() && audioEl && pendingSeekTime === null) {
     return audioEl.currentTime
   }
   return state.currentTime
 }
 
 function getPlaybackDuration(track: Track): number {
-  if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+  if (
+    isLoadedAudioCurrent() &&
+    audioEl &&
+    Number.isFinite(audioEl.duration) &&
+    audioEl.duration > 0
+  ) {
     return audioEl.duration
   }
   return state.duration > 0 ? state.duration : track.duration
@@ -395,8 +525,8 @@ function bindMediaSessionActionHandlers(): void {
 
   setMediaSessionActionHandler('play', () => togglePlayPause(true))
   setMediaSessionActionHandler('pause', () => togglePlayPause(false))
-  setMediaSessionActionHandler('previoustrack', () => playPrevTrack())
-  setMediaSessionActionHandler('nexttrack', () => playNextTrack())
+  setMediaSessionActionHandler('previoustrack', () => playPrevTrack({ autoPlay: state.isPlaying }))
+  setMediaSessionActionHandler('nexttrack', () => playNextTrack({ autoPlay: state.isPlaying }))
   setMediaSessionActionHandler('seekto', (details) => {
     if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
       seekTo(details.seekTime)
@@ -467,7 +597,7 @@ function syncMediaSessionMetadata(force = false): void {
   const currentTime = getPlaybackCurrentTime()
   const { lyricText, nextChangeTime } = resolveMediaSessionLyric(lines, currentTime)
 
-  const artist = lyricText ?? catalog.artist.name
+  const artist = lyricText ?? getClientCatalog()?.artist.name ?? DEFAULT_ARTIST_NAME
   const coverUrl = getMediaUrl(album.cover.key)
   const signature = `${track.id}\0${track.title}\0${artist}\0${album.title}\0${coverUrl ?? ''}`
 
@@ -526,7 +656,7 @@ function syncMediaSessionPositionState(): void {
 }
 
 function prepareTrackLyrics(album: Album, track: Track): void {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || isTrackUnavailable(track)) {
     return
   }
   const cached = track.lyricsKey ? getCachedTrackLyrics(track.id) : null
@@ -537,7 +667,11 @@ function prepareTrackLyrics(album: Album, track: Track): void {
     activeLyricsTrackId = track.id
     activeLyrics = null
     const requestedTrackId = track.id
+    const requestedVersion = getTrackAudioVersion(track)
     void loadTrackLyrics(requestedTrackId).then((lines) => {
+      if (lines) {
+        void updateCachedTrackLyrics(requestedTrackId, requestedVersion, lines)
+      }
       if (state.trackId !== requestedTrackId) {
         return
       }
@@ -599,10 +733,119 @@ export function useAudioPlayerMeta(): AudioPlayerMetaState {
   )
 }
 
-export function playTrack(album: Album, track: Track): void {
+export interface PlayTrackOptions {
+  autoPlay?: boolean
+}
+
+function startElementPlayback(params: {
+  album: Album
+  audioUrl: string
+  el: HTMLAudioElement
+  isRetry: boolean
+  nextTime: number
+  track: Track
+}): void {
+  const { album, audioUrl, el, isRetry, nextTime, track } = params
+  const version = getTrackAudioVersion(track)
+  const trackCacheKey = `${track.id}:${version}`
+  const isAlreadyLoaded =
+    !isRetry && loadedTrackCacheKey === trackCacheKey && loadedAudioUrl !== null
+  const requestId = ++playRequestId
+
+  const playLoadedElement = () => {
+    void el.play().catch((error: unknown) => {
+      if (requestId !== playRequestId) {
+        return
+      }
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return
+      }
+      setState({ isPlaying: false, isLoading: false })
+      clearLyricSyncTimer()
+      syncMediaSessionPositionState()
+    })
+  }
+
+  if (isAlreadyLoaded) {
+    if (pendingSeekTime !== null && el.readyState >= 1) {
+      applyPendingSeek(el)
+    }
+    if (!activeBlobUrl) {
+      scheduleTrackCaching(track, audioUrl)
+    }
+    playLoadedElement()
+    return
+  }
+
+  cancelScheduledCaching()
+
+  const assignAndPlay = (
+    srcUrl: string,
+    ownedBlobUrl: string | null,
+    shouldScheduleCache: boolean
+  ) => {
+    if (requestId !== playRequestId) {
+      if (ownedBlobUrl) {
+        URL.revokeObjectURL(ownedBlobUrl)
+      }
+      return
+    }
+    if (activeBlobUrl && activeBlobUrl !== ownedBlobUrl) {
+      revokeActiveBlobUrl()
+    }
+    activeBlobUrl = ownedBlobUrl
+    loadedAudioUrl = srcUrl
+    loadedTrackCacheKey = trackCacheKey
+    isSwitchingSource = true
+    el.src = srcUrl
+    if (nextTime > 0) {
+      pendingSeekTime = nextTime
+    } else {
+      pendingSeekTime = null
+      el.currentTime = 0
+    }
+    if (isRetry) {
+      el.load()
+    }
+    isSwitchingSource = false
+    if (shouldScheduleCache) {
+      scheduleTrackCaching(track, audioUrl)
+    }
+    playLoadedElement()
+  }
+
+  if (!isRetry && hasCachedTrackAudio(track.id, version)) {
+    void getCachedTrackMedia(track.id, version).then((cached) => {
+      if (requestId !== playRequestId) {
+        return
+      }
+      if (cached) {
+        if (cached.lyrics) {
+          seedCachedTrackLyrics(track.id, cached.lyrics)
+          prepareTrackLyrics(album, track)
+          syncMediaSessionMetadata()
+        }
+        const blobUrl = URL.createObjectURL(cached.blob)
+        assignAndPlay(blobUrl, blobUrl, false)
+      } else {
+        assignAndPlay(audioUrl, null, true)
+      }
+    })
+    return
+  }
+
+  assignAndPlay(audioUrl, null, true)
+}
+
+export function playTrack(album: Album, track: Track, options?: PlayTrackOptions): void {
+  if (isTrackUnavailable(track)) {
+    return
+  }
   bindPersistenceLifecycle()
-  const audioUrl = getMediaUrl(track.audioKey)
+  const shouldPlay = options?.autoPlay ?? true
+  const audioUrl = getTrackAudioUrl(track)
   const isSameTrack = state.albumSlug === album.slug && state.trackId === track.id
+  const nextTime = isSameTrack ? state.currentTime : 0
 
   // Graceful preview mode when VITE_MEDIA_BASE_URL is not configured locally
   if (!audioUrl) {
@@ -610,45 +853,71 @@ export function playTrack(album: Album, track: Track): void {
     setState({
       albumSlug: album.slug,
       trackId: track.id,
-      isPlaying: true,
+      isPlaying: shouldPlay,
       isLoading: false,
-      currentTime: isSameTrack ? state.currentTime : 0,
+      currentTime: nextTime,
       duration: track.duration,
       error: null,
     })
     persistPlayback(true)
     prepareTrackLyrics(album, track)
+    if (shouldPlay) {
+      startMockClock()
+    } else {
+      stopMockClock()
+      clearLyricSyncTimer()
+    }
     syncMediaSessionMetadata(true)
     syncMediaSessionPositionState()
-    startMockClock()
     return
   }
 
   stopMockClock()
+  if (!shouldPlay) {
+    playRequestId += 1
+    cancelScheduledCaching()
+    if (audioEl) {
+      isSwitchingSource = true
+      audioEl.pause()
+      isSwitchingSource = false
+    }
+    if (!isSameTrack) {
+      revokeActiveBlobUrl()
+      loadedAudioUrl = null
+      loadedTrackCacheKey = null
+      pendingSeekTime = null
+    }
+    setState({
+      albumSlug: album.slug,
+      trackId: track.id,
+      isPlaying: false,
+      isLoading: false,
+      currentTime: nextTime,
+      duration: track.duration,
+      error: null,
+    })
+    persistPlayback(true)
+    prepareTrackLyrics(album, track)
+    clearLyricSyncTimer()
+    syncMediaSessionMetadata(true)
+    syncMediaSessionPositionState()
+    return
+  }
+
   const el = getAudioElement()
   if (!el) {
     return
   }
 
-  const nextTime = isSameTrack ? state.currentTime : 0
-  if (!isSameTrack || loadedAudioUrl !== audioUrl) {
-    loadedAudioUrl = audioUrl
-    isSwitchingSource = true
-    el.src = audioUrl
-    if (nextTime > 0) {
-      pendingSeekTime = nextTime
-    } else {
-      pendingSeekTime = null
-      el.currentTime = 0
-    }
-    isSwitchingSource = false
-  }
+  const trackCacheKey = `${track.id}:${getTrackAudioVersion(track)}`
+  const isAlreadyLoaded =
+    isSameTrack && loadedTrackCacheKey === trackCacheKey && loadedAudioUrl !== null
 
   setState({
     albumSlug: album.slug,
     trackId: track.id,
     isPlaying: true,
-    isLoading: !isSameTrack || el.readyState < 2,
+    isLoading: !isAlreadyLoaded || el.readyState < 2,
     currentTime: nextTime,
     duration: track.duration,
     error: null,
@@ -658,30 +927,26 @@ export function playTrack(album: Album, track: Track): void {
   syncMediaSessionMetadata(true)
   syncMediaSessionPositionState()
 
-  const requestId = ++playRequestId
-  void el.play().catch((error: unknown) => {
-    if (requestId !== playRequestId) {
-      return
-    }
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      return
-    }
-    setState({ isPlaying: false, isLoading: false })
-    clearLyricSyncTimer()
-    syncMediaSessionPositionState()
+  startElementPlayback({
+    album,
+    audioUrl,
+    el,
+    isRetry: false,
+    nextTime,
+    track,
   })
 }
 
 export function togglePlayPause(forcePlay?: boolean): void {
   bindPersistenceLifecycle()
   const targetPlay = forcePlay ?? !state.isPlaying
-  const album = state.albumSlug ? albumMap.get(state.albumSlug) : null
+  const album = state.albumSlug ? getClientAlbum(state.albumSlug) : null
   const track = album?.tracks.find((t) => t.id === state.trackId) ?? null
-  if (!album || !track) {
+  if (!album || !track || isTrackUnavailable(track)) {
     return
   }
 
-  const audioUrl = getMediaUrl(track.audioKey)
+  const audioUrl = getTrackAudioUrl(track)
   if (!audioUrl) {
     setState({ isPlaying: targetPlay })
     persistPlayback(true)
@@ -704,40 +969,30 @@ export function togglePlayPause(forcePlay?: boolean): void {
 
   if (targetPlay) {
     const isRetry = Boolean(state.error)
-    if (isRetry || loadedAudioUrl !== audioUrl) {
-      loadedAudioUrl = audioUrl
-      isSwitchingSource = true
-      el.src = audioUrl
-      pendingSeekTime = state.currentTime > 0 ? state.currentTime : null
-      if (isRetry) {
-        el.load()
-      }
-      isSwitchingSource = false
-    } else if (pendingSeekTime !== null && el.readyState >= 1) {
-      applyPendingSeek(el)
-    }
+    const trackCacheKey = `${track.id}:${getTrackAudioVersion(track)}`
+    const isAlreadyLoaded =
+      !isRetry && loadedTrackCacheKey === trackCacheKey && loadedAudioUrl !== null
+
     setState({
       isPlaying: true,
-      isLoading: isRetry || el.readyState < 2,
+      isLoading: !isAlreadyLoaded || el.readyState < 2,
       error: null,
     })
     prepareTrackLyrics(album, track)
     syncMediaSessionMetadata()
     syncMediaSessionPositionState()
-    const requestId = ++playRequestId
-    void el.play().catch((error: unknown) => {
-      if (requestId !== playRequestId) {
-        return
-      }
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return
-      }
-      setState({ isPlaying: false })
-      clearLyricSyncTimer()
-      syncMediaSessionPositionState()
+
+    startElementPlayback({
+      album,
+      audioUrl,
+      el,
+      isRetry,
+      nextTime: state.currentTime,
+      track,
     })
   } else {
     playRequestId += 1
+    cancelScheduledCaching()
     el.pause()
     setState({ isPlaying: false })
     persistPlayback(true)
@@ -754,26 +1009,48 @@ function getAdjacentTrackContext(
 ): { album: Album; track: Track } | null {
   const currentTrackIdx = album.tracks.findIndex((item) => item.id === trackId)
   if (direction === 1) {
-    if (currentTrackIdx >= 0 && currentTrackIdx + 1 < album.tracks.length) {
-      return { album, track: album.tracks[currentTrackIdx + 1] }
+    if (currentTrackIdx >= 0) {
+      for (let i = currentTrackIdx + 1; i < album.tracks.length; i += 1) {
+        const candidate = album.tracks[i]
+        if (candidate && !isTrackUnavailable(candidate)) {
+          return { album, track: candidate }
+        }
+      }
     }
   } else if (currentTrackIdx > 0) {
-    return { album, track: album.tracks[currentTrackIdx - 1] }
+    for (let i = currentTrackIdx - 1; i >= 0; i -= 1) {
+      const candidate = album.tracks[i]
+      if (candidate && !isTrackUnavailable(candidate)) {
+        return { album, track: candidate }
+      }
+    }
   }
 
-  const currentAlbumIdx = albums.findIndex((item) => item.slug === album.slug)
-  if (currentAlbumIdx < 0 || albums.length === 0) {
+  const allAlbums = getClientAlbums()
+  const currentAlbumIdx = allAlbums.findIndex((item) => item.slug === album.slug)
+  if (currentAlbumIdx < 0 || allAlbums.length === 0) {
     return null
   }
 
-  for (let offset = 1; offset <= albums.length; offset += 1) {
-    const candidateIdx = (currentAlbumIdx + direction * offset + albums.length) % albums.length
-    const candidateAlbum = albums[candidateIdx]
-    if (candidateAlbum && candidateAlbum.tracks.length > 0) {
-      const candidateTrack =
-        direction === 1 ? candidateAlbum.tracks[0] : candidateAlbum.tracks.at(-1)
-      if (candidateTrack) {
-        return { album: candidateAlbum, track: candidateTrack }
+  for (let offset = 1; offset <= allAlbums.length; offset += 1) {
+    const candidateIdx =
+      (currentAlbumIdx + direction * offset + allAlbums.length) % allAlbums.length
+    const candidateAlbum = allAlbums[candidateIdx]
+    if (!candidateAlbum || candidateAlbum.tracks.length === 0) {
+      continue
+    }
+    if (direction === 1) {
+      for (const candidateTrack of candidateAlbum.tracks) {
+        if (!isTrackUnavailable(candidateTrack)) {
+          return { album: candidateAlbum, track: candidateTrack }
+        }
+      }
+    } else {
+      for (let i = candidateAlbum.tracks.length - 1; i >= 0; i -= 1) {
+        const candidateTrack = candidateAlbum.tracks[i]
+        if (candidateTrack && !isTrackUnavailable(candidateTrack)) {
+          return { album: candidateAlbum, track: candidateTrack }
+        }
       }
     }
   }
@@ -788,25 +1065,25 @@ export function retryCurrentTrack(): void {
   togglePlayPause(true)
 }
 
-export function playNextTrack(): void {
+export function playNextTrack(options?: PlayTrackOptions): void {
   if (!state.albumSlug) {
     return
   }
-  const album = albumMap.get(state.albumSlug)
+  const album = getClientAlbum(state.albumSlug)
   if (!album || album.tracks.length === 0) {
     return
   }
   const nextCtx = getAdjacentTrackContext(album, state.trackId, 1)
   if (nextCtx) {
-    playTrack(nextCtx.album, nextCtx.track)
+    playTrack(nextCtx.album, nextCtx.track, options)
   }
 }
 
-export function playPrevTrack(): void {
+export function playPrevTrack(options?: PlayTrackOptions): void {
   if (!state.albumSlug) {
     return
   }
-  const album = albumMap.get(state.albumSlug)
+  const album = getClientAlbum(state.albumSlug)
   if (!album || album.tracks.length === 0) {
     return
   }
@@ -818,7 +1095,7 @@ export function playPrevTrack(): void {
   }
   const prevCtx = getAdjacentTrackContext(album, state.trackId, -1)
   if (prevCtx) {
-    playTrack(prevCtx.album, prevCtx.track)
+    playTrack(prevCtx.album, prevCtx.track, options)
   }
 }
 
@@ -826,11 +1103,11 @@ export function seekTo(seconds: number): void {
   const maxDuration =
     state.duration > 0
       ? state.duration
-      : audioEl && Number.isFinite(audioEl.duration)
+      : isLoadedAudioCurrent() && audioEl && Number.isFinite(audioEl.duration)
         ? audioEl.duration
         : 0
   const clamped = Math.max(0, Math.min(maxDuration, seconds))
-  if (audioEl && audioEl.src && audioEl.readyState >= 1) {
+  if (isLoadedAudioCurrent() && audioEl && audioEl.readyState >= 1) {
     audioEl.currentTime = clamped
     pendingSeekTime = null
   } else {

@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { useEffect, useState } from 'react'
 
-import { getMediaUrl, trackMap, type Track } from '#/lib/catalog'
+import { getMediaUrl, isTrackUnavailable, type Track } from '#/lib/catalog'
 
 export interface LyricLine {
   time: number
@@ -76,9 +76,10 @@ export function findActiveLyricIndex(lines: ReadonlyArray<LyricLine>, currentTim
 const fetchTrackLyricsFn = createServerFn({ method: 'GET' })
   .validator((trackId: string) => trackId)
   .handler(async ({ data: trackId }) => {
-    const entry = trackMap.get(trackId)
-    const lyricsKey = entry?.track.lyricsKey
+    const { resolveLyricsAccessForRequest } = await import('#/lib/catalog.server')
+    const { isRegionRestrictedTrack, lyricsKey } = resolveLyricsAccessForRequest(trackId)
     if (!lyricsKey) {
+      setResponseHeader('Cache-Control', 'private, no-store')
       return null
     }
     const url = getMediaUrl(lyricsKey)
@@ -90,7 +91,10 @@ const fetchTrackLyricsFn = createServerFn({ method: 'GET' })
       if (!response.ok) {
         return null
       }
-      setResponseHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400')
+      setResponseHeader(
+        'Cache-Control',
+        isRegionRestrictedTrack ? 'private, no-store' : 'public, max-age=86400, s-maxage=86400'
+      )
       return await response.text()
     } catch {
       return null
@@ -102,6 +106,13 @@ const inFlightLyrics = new Map<string, Promise<Array<LyricLine> | null>>()
 
 export function getCachedTrackLyrics(trackId: string): Array<LyricLine> | null | undefined {
   return lyricsCache.has(trackId) ? (lyricsCache.get(trackId) ?? null) : undefined
+}
+
+export function seedCachedTrackLyrics(trackId: string, lines: Array<LyricLine> | null): void {
+  if (!lines || lines.length === 0 || lyricsCache.has(trackId)) {
+    return
+  }
+  lyricsCache.set(trackId, lines)
 }
 
 export async function loadTrackLyrics(trackId: string): Promise<Array<LyricLine> | null> {
@@ -131,7 +142,7 @@ export async function loadTrackLyrics(trackId: string): Promise<Array<LyricLine>
 
 export function useTrackLyrics(track: Track | null): Array<LyricLine> | null {
   const trackId = track?.id ?? null
-  const hasLyrics = Boolean(track?.lyricsKey)
+  const hasLyrics = Boolean(track && !isTrackUnavailable(track) && track.lyricsKey)
 
   const [loaded, setLoaded] = useState<{
     lines: Array<LyricLine> | null

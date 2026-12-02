@@ -9,6 +9,8 @@ export interface ModalProps {
   title?: ReactNode
   titleClassName?: string
   subtitle?: ReactNode
+  headerExtra?: ReactNode
+  scrollResetKey?: string | number
   ariaLabel?: string
   className?: string
   bodyClassName?: string
@@ -88,6 +90,8 @@ export function Modal({
   title,
   titleClassName = '',
   subtitle,
+  headerExtra,
+  scrollResetKey,
   ariaLabel,
   className = '',
   bodyClassName = '',
@@ -104,6 +108,15 @@ export function Modal({
     onCloseRef.current = onClose
     openRef.current = open
   }, [onClose, open])
+
+  useEffect(() => {
+    if (!open || scrollResetKey === undefined) {
+      return
+    }
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0
+    }
+  }, [open, scrollResetKey])
 
   useEffect(() => {
     if (!open) {
@@ -318,6 +331,8 @@ export function Modal({
         ) : null}
 
         {subtitle ? <p className="mt-1 text-sm text-(--modal-subtitle)">{subtitle}</p> : null}
+
+        {headerExtra ? <div className="mt-4">{headerExtra}</div> : null}
       </div>
 
       <OverlayScrollArea
