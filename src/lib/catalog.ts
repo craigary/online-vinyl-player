@@ -216,11 +216,12 @@ export const OG_COVER_SIZE = 600
  * Uses explicit `format=jpeg` for broad social crawler compatibility.
  */
 export function getOgCoverUrl(key: string): string | null {
-  return getOptimizedCoverUrl(key, {
+  const path = getOptimizedCoverUrl(key, {
     maxSize: OG_COVER_SIZE,
     quality: 80,
     format: 'jpeg',
   })
+  return path ? getSiteUrl(path) : getMediaUrl(key)
 }
 
 export interface CoverImageOptions {
@@ -233,18 +234,19 @@ export interface CoverImageOptions {
 }
 
 /**
- * Build a Cloudflare Image Transformations URL (`/cdn-cgi/image/...`) on the
- * media custom domain to cap dimensions and compress album covers on the fly.
- * Uses a fixed default maxSize so Coverflow and detail views share the same
- * browser cache entry and stay well within Cloudflare's free monthly quota.
+ * Build a same-origin Cloudflare Image Transformations URL (`/cdn-cgi/image/...`)
+ * pointing at the R2 media source to cap dimensions and compress album covers on
+ * the fly without cross-origin CORS overhead (needed by canvas/WebGL liquid glass).
+ * Returns `null` in local dev where `/cdn-cgi/image/` is unavailable so callers
+ * fall back directly to the R2 URL without 404 noise.
  */
 export function getOptimizedCoverUrl(key: string, options: CoverImageOptions = {}): string | null {
-  if (!MEDIA_BASE_URL) {
+  if (!MEDIA_BASE_URL || import.meta.env.DEV) {
     return null
   }
   const { maxSize = 960, quality = 80, format = 'auto' } = options
   const params = `width=${maxSize},height=${maxSize},fit=scale-down,quality=${quality},format=${format}`
-  return `${MEDIA_BASE_URL}/cdn-cgi/image/${params}/${encodeR2Key(key)}`
+  return `/cdn-cgi/image/${params}/${MEDIA_BASE_URL}/${encodeR2Key(key)}`
 }
 
 let optimizedCoverUnavailable = false
