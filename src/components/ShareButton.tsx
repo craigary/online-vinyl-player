@@ -535,12 +535,12 @@ export function ShareButton() {
   return (
     <>
       <div
-        className="fixed top-[max(16px,env(safe-area-inset-top,0px))] right-4 z-40 landscape:top-[30px] landscape:right-[29px]"
+        className="fixed top-[max(16px,env(safe-area-inset-top,0px))] right-4 z-40 landscape:top-7.5 landscape:right-7.25"
         data-theme={buttonTheme}
         onPointerDown={(event) => event.stopPropagation()}
         style={{ '--lg-control-size': '32px' } as CSSProperties}
       >
-        <Menu align="end" aria-label="分享" icon={shareTriggerIcon} items={items} />
+        <Menu align="end" aria-label="分享与更多" icon={shareTriggerIcon} items={items} />
       </div>
 
       <Modal

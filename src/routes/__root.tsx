@@ -21,7 +21,7 @@ import { registerPwaLaunchConsumer } from '#/lib/pwaInstall'
 
 import appCss from '../styles.css?url'
 
-const OG_IMAGE_URL = getSiteUrl('/og.png')
+const OG_IMAGE_URL = getSiteUrl('/og.jpg')
 const HOME_URL = getAbsoluteSiteUrl('/')
 const MEDIA_ORIGIN = getMediaOrigin()
 
@@ -45,15 +45,16 @@ export const Route = createRootRoute({
         },
         { title: siteTitle },
         { name: 'description', content: siteDescription },
+        { name: 'apple-mobile-web-app-title', content: siteTitle },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: siteTitle },
         ...(HOME_URL ? [{ property: 'og:url', content: HOME_URL }] : []),
         { property: 'og:title', content: siteTitle },
         { property: 'og:description', content: siteDescription },
         { property: 'og:image', content: OG_IMAGE_URL },
-        { property: 'og:image:type', content: 'image/png' },
-        { property: 'og:image:width', content: '1200' },
-        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:type', content: 'image/jpeg' },
+        { property: 'og:image:width', content: '1800' },
+        { property: 'og:image:height', content: '945' },
         { property: 'og:image:alt', content: siteTitle },
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
