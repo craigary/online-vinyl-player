@@ -34,5 +34,35 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-1.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "李志 FM 桌面端唱片架首页"
+    },
+    {
+      "src": "/screenshots/desktop-2.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "李志 FM 桌面端黑胶唱片播放界面"
+    },
+    {
+      "src": "/screenshots/mobile-1.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "李志 FM 移动端唱片架首页"
+    },
+    {
+      "src": "/screenshots/mobile-2.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "李志 FM 移动端黑胶唱片播放界面"
+    }
   ]
 }
