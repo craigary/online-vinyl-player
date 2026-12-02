@@ -7,6 +7,12 @@ import { Modal } from '#/components/Modal'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
+import {
+  getInstallGuideKind,
+  type InstallGuideKind,
+  triggerNativePwaInstall,
+  usePwaInstallState,
+} from '#/lib/pwaInstall'
 
 const FEEDBACK_EMAIL = 'i@craigary.net'
 
@@ -171,6 +177,21 @@ const linkIcon = (
   </svg>
 )
 
+const installAppIcon = (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+  >
+    <path d="M12 3v11m0 0-3.5-3.5M12 14l3.5-3.5" />
+    <path d="M4 15v2.5A3.5 3.5 0 0 0 7.5 21h9a3.5 3.5 0 0 0 3.5-3.5V15" />
+  </svg>
+)
+
 const feedbackIcon = (
   <svg
     aria-hidden="true"
@@ -193,7 +214,9 @@ export function ShareButton() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
   const { resolvedScheme } = useColorScheme()
+  const { isMobile, isStandalone } = usePwaInstallState()
   const [weChatModal, setWeChatModal] = useState<WeChatModalState | null>(null)
+  const [installGuideModal, setInstallGuideModal] = useState<InstallGuideKind | null>(null)
 
   const isHome = pathname === '/'
   const isPlayer = pathname === '/player'
@@ -309,6 +332,22 @@ export function ShareButton() {
     await copyTextToClipboard(url)
   }
 
+  const installLabel = isMobile ? '添加到桌面' : '安装应用'
+
+  const handleInstallApp = async () => {
+    // Call native install synchronously from pointerup so transient user activation is preserved.
+    const outcome = await triggerNativePwaInstall()
+    if (outcome !== 'unavailable' || typeof window === 'undefined') {
+      return
+    }
+    const guideKind = getInstallGuideKind()
+    // Defer opening past Glisse Menu's pointerup -> synthetic click cycle so
+    // <dialog closedby="any"> does not immediately light-dismiss on the trailing click.
+    window.requestAnimationFrame(() => {
+      setInstallGuideModal(guideKind)
+    })
+  }
+
   const handleFeedback = () => {
     if (typeof window === 'undefined') {
       return
@@ -366,6 +405,18 @@ export function ShareButton() {
       },
     },
     'separator',
+    ...(!isStandalone
+      ? [
+          {
+            label: installLabel,
+            icon: installAppIcon,
+            onSelect: () => {
+              swallowTrailingMenuClick()
+              void handleInstallApp()
+            },
+          },
+        ]
+      : []),
     {
       label: '反馈问题',
       icon: feedbackIcon,
@@ -375,6 +426,111 @@ export function ShareButton() {
       },
     },
   ]
+
+  const renderInstallGuideContent = (kind: InstallGuideKind) => {
+    switch (kind) {
+      case 'wechat':
+        return (
+          <p className="py-1 text-sm leading-relaxed">
+            请点击微信右上角 <strong className="font-medium text-(--modal-text)">「⋯」</strong>
+            ，选择 <strong className="font-medium text-(--modal-text)">在默认浏览器中打开</strong>
+            （或 <strong className="font-medium text-(--modal-text)">在 Safari 中打开</strong>
+            ），再添加到桌面。
+          </p>
+        )
+      case 'ios-safari':
+        return (
+          <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
+            <li>
+              点击浏览器底部的 <strong className="font-medium text-(--modal-text)">「分享」</strong>{' '}
+              按钮
+            </li>
+            <li>
+              向上滑动菜单，选择{' '}
+              <strong className="font-medium text-(--modal-text)">「添加到主屏幕」</strong>
+            </li>
+            <li>
+              点击右上角 <strong className="font-medium text-(--modal-text)">「添加」</strong>
+              ，即可从桌面像独立应用一样打开 {siteTitle}
+            </li>
+          </ol>
+        )
+      case 'ios-other':
+        return (
+          <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
+            <li>
+              点击地址栏右侧的 <strong className="font-medium text-(--modal-text)">「分享」</strong>{' '}
+              按钮（或改用 Safari 打开本页）
+            </li>
+            <li>
+              选择 <strong className="font-medium text-(--modal-text)">「添加到主屏幕」</strong>
+            </li>
+            <li>
+              点击 <strong className="font-medium text-(--modal-text)">「添加」</strong>
+              ，即可从桌面像独立应用一样打开 {siteTitle}
+            </li>
+          </ol>
+        )
+      case 'android-browser':
+        return (
+          <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
+            <li>
+              点击浏览器右上角或底部的{' '}
+              <strong className="font-medium text-(--modal-text)">菜单按钮</strong>
+            </li>
+            <li>
+              选择 <strong className="font-medium text-(--modal-text)">「添加到主屏幕」</strong> 或{' '}
+              <strong className="font-medium text-(--modal-text)">「安装应用」</strong>
+            </li>
+            <li>确认安装后，即可在桌面以独立窗口打开 {siteTitle}</li>
+          </ol>
+        )
+      case 'macos-safari':
+        return (
+          <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
+            <li>
+              点击顶部菜单栏{' '}
+              <strong className="font-medium text-(--modal-text)">「文件 → 添加到程序坞…」</strong>
+              （或点击地址栏右侧的{' '}
+              <strong className="font-medium text-(--modal-text)">「分享」</strong>{' '}
+              按钮选择「添加到程序坞」）
+            </li>
+            <li>
+              点击 <strong className="font-medium text-(--modal-text)">「添加」</strong>
+              ，即可在程序坞中以独立应用窗口打开 {siteTitle}
+            </li>
+          </ol>
+        )
+      case 'desktop-firefox':
+        return (
+          <p className="py-1 text-sm leading-relaxed">
+            Firefox 桌面端暂不支持直接安装网页应用。建议使用{' '}
+            <strong className="font-medium text-(--modal-text)">
+              Chrome、Edge、Brave 或 macOS Safari
+            </strong>{' '}
+            打开本页，即可将 {siteTitle} 安装为独立应用。
+          </p>
+        )
+      case 'desktop-chromium':
+        return (
+          <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
+            <li>
+              查看地址栏右侧是否有{' '}
+              <strong className="font-medium text-(--modal-text)">「安装」</strong>{' '}
+              图标，若有可直接点击安装
+            </li>
+            <li>
+              或点击浏览器右上角菜单，选择{' '}
+              <strong className="font-medium text-(--modal-text)">
+                「保存并分享 → 安装 {siteTitle}…」
+              </strong>
+              （部分浏览器显示为「将页面安装为应用」）
+            </li>
+            <li>如当前处于无痕 / 隐私窗口，请切换至普通窗口后再安装</li>
+          </ol>
+        )
+    }
+  }
 
   return (
     <>
@@ -423,6 +579,15 @@ export function ShareButton() {
             请使用浏览器自带的系统分享功能，选择微信发送给朋友。
           </p>
         ) : null}
+      </Modal>
+      <Modal
+        className="max-w-sm!"
+        onClose={() => setInstallGuideModal(null)}
+        open={installGuideModal !== null}
+        subtitle={`将 ${siteTitle} 添加为独立应用窗口`}
+        title={installLabel}
+      >
+        {installGuideModal ? renderInstallGuideContent(installGuideModal) : null}
       </Modal>
     </>
   )
