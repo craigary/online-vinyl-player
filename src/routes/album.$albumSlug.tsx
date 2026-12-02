@@ -43,6 +43,7 @@ import {
   markCoverUrlLoaded,
   markOptimizedCoverUnavailable,
   markReturningToShelf,
+  preloadAllAlbumCovers,
   type Track,
 } from '#/lib/catalog'
 import { claimDocumentBackground } from '#/lib/colorScheme'
@@ -572,6 +573,11 @@ function AlbumDetailPage() {
       observer.disconnect()
     }
   }, [albumDescription])
+
+  useEffect(() => {
+    const albumIndex = albums.findIndex((item) => item.slug === album.slug)
+    return preloadAllAlbumCovers(albumIndex >= 0 ? albumIndex : 0)
+  }, [album.slug])
 
   useEffect(() => {
     return claimDocumentBackground(album.theme.dominant, {

@@ -8,7 +8,7 @@ import { PlayerDock } from '#/components/PlayerDock'
 import { ShareButton } from '#/components/ShareButton'
 import { SiteFooterControls } from '#/components/SiteFooterControls'
 import { SiteLogo } from '#/components/SiteLogo'
-import { catalog, getAbsoluteSiteUrl, getSiteUrl } from '#/lib/catalog'
+import { catalog, getAbsoluteSiteUrl, getMediaOrigin, getSiteUrl } from '#/lib/catalog'
 import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
 
 import appCss from '../styles.css?url'
@@ -17,6 +17,7 @@ const SITE_TITLE = `${catalog.artist.name} FM`
 const SITE_DESCRIPTION = `${catalog.artist.name} 黑胶唱片在线播放器`
 const OG_IMAGE_URL = getSiteUrl('/og.png')
 const HOME_URL = getAbsoluteSiteUrl('/')
+const MEDIA_ORIGIN = getMediaOrigin()
 
 export const Route = createRootRoute({
   head: () => ({
@@ -42,6 +43,14 @@ export const Route = createRootRoute({
       { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
+      ...(MEDIA_ORIGIN
+        ? [
+            {
+              rel: 'preconnect',
+              href: MEDIA_ORIGIN,
+            },
+          ]
+        : []),
       {
         rel: 'icon',
         href: '/favicon.ico',

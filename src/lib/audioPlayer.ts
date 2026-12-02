@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { albumMap, catalog, getMediaUrl, type Album, type Track } from '#/lib/catalog'
+import { albumMap, albums, catalog, getMediaUrl, type Album, type Track } from '#/lib/catalog'
 import {
   findActiveLyricIndex,
   getCachedTrackLyrics,
@@ -52,6 +52,8 @@ let metaState: AudioPlayerMetaState = initialMetaState
 let audioEl: HTMLAudioElement | null = null
 let loadedAudioUrl: string | null = null
 let pendingSeekTime: number | null = null
+let playRequestId = 0
+let isSwitchingSource = false
 let mockTimerId: number | null = null
 let hasRestored = false
 let lifecycleBound = false
@@ -305,11 +307,22 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('pause', () => {
+      if (!audioEl || isSwitchingSource || !audioEl.paused) {
+        return
+      }
+      if (audioEl.readyState === 0 && state.isLoading && state.isPlaying) {
+        return
+      }
       setState({ isPlaying: false })
       persistPlayback(true)
       clearLyricSyncTimer()
       syncMediaSessionMetadata()
       syncMediaSessionPositionState()
+    })
+    audioEl.addEventListener('canplay', () => {
+      if (state.isLoading) {
+        setState({ isLoading: false })
+      }
     })
     audioEl.addEventListener('waiting', () => {
       setState({ isLoading: true })
@@ -318,7 +331,7 @@ function getAudioElement(): HTMLAudioElement | null {
       playNextTrack()
     })
     audioEl.addEventListener('error', () => {
-      setState({ isLoading: false, error: '音频加载失败' })
+      setState({ isPlaying: false, isLoading: false, error: '音频加载失败' })
       clearLyricSyncTimer()
       syncMediaSessionPositionState()
     })
@@ -534,14 +547,15 @@ function prepareTrackLyrics(album: Album, track: Track): void {
     })
   }
 
-  // Warm the next track's LRC cache so background auto-advance switches seamlessly
-  const currentIdx = album.tracks.findIndex((item) => item.id === track.id)
-  const nextTrack =
-    currentIdx >= 0 && album.tracks.length > 1
-      ? album.tracks[(currentIdx + 1) % album.tracks.length]
-      : null
-  if (nextTrack?.lyricsKey && getCachedTrackLyrics(nextTrack.id) === undefined) {
-    void loadTrackLyrics(nextTrack.id)
+  // Warm the next track's LRC cache (including across album boundaries) so auto-advance switches seamlessly
+  const nextCtx = getAdjacentTrackContext(album, track.id, 1)
+  if (
+    nextCtx &&
+    nextCtx.track.id !== track.id &&
+    nextCtx.track.lyricsKey &&
+    getCachedTrackLyrics(nextCtx.track.id) === undefined
+  ) {
+    void loadTrackLyrics(nextCtx.track.id)
   }
 }
 
@@ -619,6 +633,7 @@ export function playTrack(album: Album, track: Track): void {
   const nextTime = isSameTrack ? state.currentTime : 0
   if (!isSameTrack || loadedAudioUrl !== audioUrl) {
     loadedAudioUrl = audioUrl
+    isSwitchingSource = true
     el.src = audioUrl
     if (nextTime > 0) {
       pendingSeekTime = nextTime
@@ -626,6 +641,7 @@ export function playTrack(album: Album, track: Track): void {
       pendingSeekTime = null
       el.currentTime = 0
     }
+    isSwitchingSource = false
   }
 
   setState({
@@ -642,7 +658,14 @@ export function playTrack(album: Album, track: Track): void {
   syncMediaSessionMetadata(true)
   syncMediaSessionPositionState()
 
-  void el.play().catch(() => {
+  const requestId = ++playRequestId
+  void el.play().catch((error: unknown) => {
+    if (requestId !== playRequestId) {
+      return
+    }
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return
+    }
     setState({ isPlaying: false, isLoading: false })
     clearLyricSyncTimer()
     syncMediaSessionPositionState()
@@ -680,23 +703,41 @@ export function togglePlayPause(forcePlay?: boolean): void {
   }
 
   if (targetPlay) {
-    if (loadedAudioUrl !== audioUrl) {
+    const isRetry = Boolean(state.error)
+    if (isRetry || loadedAudioUrl !== audioUrl) {
       loadedAudioUrl = audioUrl
+      isSwitchingSource = true
       el.src = audioUrl
       pendingSeekTime = state.currentTime > 0 ? state.currentTime : null
+      if (isRetry) {
+        el.load()
+      }
+      isSwitchingSource = false
     } else if (pendingSeekTime !== null && el.readyState >= 1) {
       applyPendingSeek(el)
     }
-    setState({ isPlaying: true })
+    setState({
+      isPlaying: true,
+      isLoading: isRetry || el.readyState < 2,
+      error: null,
+    })
     prepareTrackLyrics(album, track)
     syncMediaSessionMetadata()
     syncMediaSessionPositionState()
-    void el.play().catch(() => {
+    const requestId = ++playRequestId
+    void el.play().catch((error: unknown) => {
+      if (requestId !== playRequestId) {
+        return
+      }
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return
+      }
       setState({ isPlaying: false })
       clearLyricSyncTimer()
       syncMediaSessionPositionState()
     })
   } else {
+    playRequestId += 1
     el.pause()
     setState({ isPlaying: false })
     persistPlayback(true)
@@ -704,6 +745,47 @@ export function togglePlayPause(forcePlay?: boolean): void {
     syncMediaSessionMetadata()
     syncMediaSessionPositionState()
   }
+}
+
+function getAdjacentTrackContext(
+  album: Album,
+  trackId: string | null,
+  direction: 1 | -1
+): { album: Album; track: Track } | null {
+  const currentTrackIdx = album.tracks.findIndex((item) => item.id === trackId)
+  if (direction === 1) {
+    if (currentTrackIdx >= 0 && currentTrackIdx + 1 < album.tracks.length) {
+      return { album, track: album.tracks[currentTrackIdx + 1] }
+    }
+  } else if (currentTrackIdx > 0) {
+    return { album, track: album.tracks[currentTrackIdx - 1] }
+  }
+
+  const currentAlbumIdx = albums.findIndex((item) => item.slug === album.slug)
+  if (currentAlbumIdx < 0 || albums.length === 0) {
+    return null
+  }
+
+  for (let offset = 1; offset <= albums.length; offset += 1) {
+    const candidateIdx = (currentAlbumIdx + direction * offset + albums.length) % albums.length
+    const candidateAlbum = albums[candidateIdx]
+    if (candidateAlbum && candidateAlbum.tracks.length > 0) {
+      const candidateTrack =
+        direction === 1 ? candidateAlbum.tracks[0] : candidateAlbum.tracks.at(-1)
+      if (candidateTrack) {
+        return { album: candidateAlbum, track: candidateTrack }
+      }
+    }
+  }
+
+  return null
+}
+
+export function retryCurrentTrack(): void {
+  if (!state.albumSlug || !state.trackId) {
+    return
+  }
+  togglePlayPause(true)
 }
 
 export function playNextTrack(): void {
@@ -714,10 +796,9 @@ export function playNextTrack(): void {
   if (!album || album.tracks.length === 0) {
     return
   }
-  const currentIdx = album.tracks.findIndex((t) => t.id === state.trackId)
-  const nextTrack = album.tracks[(currentIdx + 1) % album.tracks.length]
-  if (nextTrack) {
-    playTrack(album, nextTrack)
+  const nextCtx = getAdjacentTrackContext(album, state.trackId, 1)
+  if (nextCtx) {
+    playTrack(nextCtx.album, nextCtx.track)
   }
 }
 
@@ -735,10 +816,9 @@ export function playPrevTrack(): void {
     seekTo(0)
     return
   }
-  const prevIdx = currentIdx <= 0 ? album.tracks.length - 1 : currentIdx - 1
-  const prevTrack = album.tracks[prevIdx]
-  if (prevTrack) {
-    playTrack(album, prevTrack)
+  const prevCtx = getAdjacentTrackContext(album, state.trackId, -1)
+  if (prevCtx) {
+    playTrack(prevCtx.album, prevCtx.track)
   }
 }
 

@@ -172,11 +172,11 @@ export const VinylDisc = memo(function VinylDisc({
         />
         {/* Soft directional highlight drifting across vinyl grooves & center label */}
         <div
-          className="absolute inset-[-20%] rounded-full will-change-transform"
+          className="absolute inset-[-45%] will-change-transform"
           style={{
             transform: 'translate3d(var(--vinyl-light-x, 0%), var(--vinyl-light-y, 0%), 0)',
             background:
-              'radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 32%, transparent 60%)',
+              'radial-gradient(circle closest-side at 42% 37%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 55%, transparent 100%)',
             mixBlendMode: 'screen',
           }}
         />
@@ -267,11 +267,11 @@ export const VinylPlatter = memo(function VinylPlatter({ className = '' }: { cla
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
       >
         <div
-          className="absolute inset-[-20%] rounded-full will-change-transform"
+          className="absolute inset-[-45%] will-change-transform"
           style={{
             transform: 'translate3d(var(--vinyl-light-x, 0%), var(--vinyl-light-y, 0%), 0)',
             background:
-              'radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 38%, transparent 66%)',
+              'radial-gradient(circle closest-side at 40% 35%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 58%, transparent 100%)',
           }}
         />
       </div>

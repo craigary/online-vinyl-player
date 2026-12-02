@@ -21,6 +21,8 @@ export interface VinylTonearmProps {
   onPark?: () => void
   /** Reports whether the tonearm is currently being dragged outside the vinyl grooves. */
   onDragZoneChange?: (isParkedWhileDragging: boolean | null) => void
+  /** Reports live normalized progress [0, 1] while dragging across grooves, or null when not scrubbing. */
+  onDragProgressChange?: (progress: number | null) => void
   className?: string
 }
 
@@ -51,9 +53,9 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
       <svg className="h-full w-full overflow-visible" fill="none" viewBox="0 0 140 340">
         <defs>
           <radialGradient cx="50%" cy="46%" id={plinthGradientId} r="62%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
-            <stop offset="65%" stopColor="rgba(255,255,255,0.03)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.12)" />
+            <stop offset="0%" style={{ stopColor: 'rgba(255,255,255,0.14)' }} />
+            <stop offset="65%" style={{ stopColor: 'rgba(255,255,255,0.03)' }} />
+            <stop offset="100%" style={{ stopColor: 'rgba(0,0,0,0.12)' }} />
           </radialGradient>
           <clipPath id={plinthClipId}>
             <rect height="84" rx="28" width="56" x="60" y="10" />
@@ -116,6 +118,7 @@ export const VinylTonearm = memo(function VinylTonearm({
   onSeekProgress,
   onPark,
   onDragZoneChange,
+  onDragProgressChange,
   className = '',
 }: VinylTonearmProps) {
   const rodGradientId = useId()
@@ -214,7 +217,15 @@ export const VinylTonearm = memo(function VinylTonearm({
     const nextAngle = computeAngleFromPointer(event.clientX, event.clientY)
     state.lastAngle = nextAngle
     setDragAngle(nextAngle)
-    onDragZoneChange?.(nextAngle < PARK_THRESHOLD_DEG)
+    const isParkedZone = nextAngle < PARK_THRESHOLD_DEG
+    onDragZoneChange?.(isParkedZone)
+    if (!isEmptyPlatter) {
+      onDragProgressChange?.(
+        isParkedZone
+          ? null
+          : clamp((nextAngle - GROOVE_START_DEG) / (GROOVE_END_DEG - GROOVE_START_DEG), 0, 1)
+      )
+    }
   }
 
   const handlePointerUpOrCancel = (event: ReactPointerEvent<SVGGElement>) => {
@@ -228,6 +239,7 @@ export const VinylTonearm = memo(function VinylTonearm({
     state.pointerId = null
     setDragAngle(null)
     onDragZoneChange?.(null)
+    onDragProgressChange?.(null)
 
     if (isEmptyPlatter) {
       if (!state.moved || state.lastAngle < PARK_THRESHOLD_DEG) {
@@ -270,15 +282,15 @@ export const VinylTonearm = memo(function VinylTonearm({
       >
         <defs>
           <linearGradient id={rodGradientId} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="#9fa4ae" />
-            <stop offset="40%" stopColor="#eef0f4" />
-            <stop offset="72%" stopColor="#c5cad3" />
-            <stop offset="100%" stopColor="#6f747e" />
+            <stop offset="0%" style={{ stopColor: '#9fa4ae' }} />
+            <stop offset="40%" style={{ stopColor: '#eef0f4' }} />
+            <stop offset="72%" style={{ stopColor: '#c5cad3' }} />
+            <stop offset="100%" style={{ stopColor: '#6f747e' }} />
           </linearGradient>
           <linearGradient id={gimbalGradientId} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
-            <stop offset="55%" stopColor="rgba(255,255,255,0.03)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.1)" />
+            <stop offset="0%" style={{ stopColor: 'rgba(255,255,255,0.14)' }} />
+            <stop offset="55%" style={{ stopColor: 'rgba(255,255,255,0.03)' }} />
+            <stop offset="100%" style={{ stopColor: 'rgba(0,0,0,0.1)' }} />
           </linearGradient>
           <clipPath id={gimbalClipId}>
             <circle cx="88" cy="38" r="22" />

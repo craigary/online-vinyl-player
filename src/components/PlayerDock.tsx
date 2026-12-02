@@ -228,15 +228,49 @@ export function PlayerDock() {
 
           <button
             aria-label={
-              player.isPlaying ? '暂停播放' : playingAlbum ? '继续播放' : '放入唱片并开始播放'
+              player.error
+                ? '音频加载失败，点击重试'
+                : player.isLoading && player.isPlaying
+                  ? '正在缓冲，点击暂停'
+                  : player.isPlaying
+                    ? '暂停播放'
+                    : playingAlbum
+                      ? '继续播放'
+                      : '放入唱片并开始播放'
             }
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-inherit transition-all active:scale-95 disabled:cursor-default"
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-inherit transition-all active:scale-95 disabled:cursor-default"
             disabled={!canTogglePlay}
             onClick={handleTogglePlay}
             style={{ opacity: canTogglePlay ? 1 : 0.4 }}
-            title={player.isPlaying ? '暂停' : '播放'}
+            title={
+              player.error
+                ? '音频加载失败，点击重试'
+                : player.isLoading && player.isPlaying
+                  ? '正在缓冲…'
+                  : player.isPlaying
+                    ? '暂停'
+                    : '播放'
+            }
             type="button"
           >
+            {player.isLoading && player.isPlaying ? (
+              <svg
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full animate-spin opacity-60 motion-reduce:animate-none"
+                fill="none"
+                viewBox="0 0 32 32"
+              >
+                <circle
+                  cx="16"
+                  cy="16"
+                  r="13.5"
+                  stroke="currentColor"
+                  strokeDasharray="24 64"
+                  strokeLinecap="round"
+                  strokeWidth="1.5"
+                />
+              </svg>
+            ) : null}
             {player.isPlaying ? (
               <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 16 16">
                 <rect height="11" rx="1.2" width="3.5" x="3" y="2.5" />

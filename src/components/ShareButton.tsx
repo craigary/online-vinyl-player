@@ -403,7 +403,7 @@ export function ShareButton() {
               aria-label="微信分享二维码"
               className="h-48 w-48 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-black/8"
               role="img"
-              shapeRendering="crispEdges"
+              style={{ shapeRendering: 'crispEdges' }}
               viewBox={`0 0 ${weChatModal.qr.size} ${weChatModal.qr.size}`}
             >
               <rect fill="#ffffff" height={weChatModal.qr.size} width={weChatModal.qr.size} />

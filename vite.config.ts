@@ -3,6 +3,7 @@ import nkzw from '@nkzw/oxlint-config/vite-plus'
 import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus'
 
@@ -62,10 +63,11 @@ const config = defineConfig({
   plugins: lazyPlugins(() => [
     devtools(),
     buildFontsPlugin(),
-    cloudflare({ viteEnvironment: { name: 'ssr' }, tunnel: true }),
+    cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
+    redact(),
   ]),
 })
 

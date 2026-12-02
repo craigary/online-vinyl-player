@@ -80,6 +80,17 @@ export function hasMediaBaseUrl(): boolean {
   return MEDIA_BASE_URL.length > 0
 }
 
+export function getMediaOrigin(): string | null {
+  if (!MEDIA_BASE_URL) {
+    return null
+  }
+  try {
+    return new URL(MEDIA_BASE_URL).origin
+  } catch {
+    return null
+  }
+}
+
 /**
  * Encode each path segment separately so spaces, CJK characters, `+`, `&`, and `:`
  * in R2 keys remain valid URL paths while keeping `/` separators intact.
@@ -180,6 +191,7 @@ function loadImageUrl(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     const img = new Image()
     img.decoding = 'async'
+    img.fetchPriority = 'low'
     img.onload = () => {
       markCoverUrlLoaded(url)
       resolve(true)
