@@ -1,5 +1,5 @@
 import { TanStackDevtools } from '@tanstack/react-devtools'
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
 
@@ -17,6 +17,7 @@ import {
 } from '#/lib/catalog'
 import { CatalogProvider, loadInitialCatalog } from '#/lib/catalogContext'
 import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
+import { registerPwaLaunchConsumer } from '#/lib/pwaInstall'
 
 import appCss from '../styles.css?url'
 
@@ -114,7 +115,14 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   const { catalog } = Route.useLoaderData()
+  const router = useRouter()
   syncClientCatalog(catalog)
+
+  useEffect(() => {
+    registerPwaLaunchConsumer((href) => {
+      void router.navigate({ href })
+    })
+  }, [router])
 
   useEffect(() => {
     const url = new URL(window.location.href)

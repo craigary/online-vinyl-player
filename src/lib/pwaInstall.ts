@@ -14,6 +14,18 @@ interface ExtendedNavigator extends Navigator {
   install?: () => Promise<void>
 }
 
+interface LaunchParams {
+  readonly targetURL?: string
+}
+
+interface LaunchQueue {
+  setConsumer: (consumer: (launchParams: LaunchParams) => void) => void
+}
+
+interface ExtendedWindow extends Window {
+  launchQueue?: LaunchQueue
+}
+
 export type InstallGuideKind =
   | 'wechat'
   | 'ios-safari'
@@ -240,4 +252,47 @@ export function getInstallGuideKind(): InstallGuideKind {
   }
 
   return 'desktop-chromium'
+}
+
+/**
+ * Consume PWA `launchQueue` launches (for `launch_handler.client_mode: "focus-existing"`),
+ * forwarding same-origin URLs that differ from the current location to the SPA router.
+ */
+export function registerPwaLaunchConsumer(onNavigate: (href: string) => void): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const { launchQueue } = window as ExtendedWindow
+  if (!launchQueue || typeof launchQueue.setConsumer !== 'function') {
+    return
+  }
+
+  launchQueue.setConsumer((launchParams) => {
+    if (!launchParams.targetURL) {
+      return
+    }
+
+    let targetUrl: URL
+    try {
+      targetUrl = new URL(launchParams.targetURL, window.location.origin)
+    } catch {
+      return
+    }
+
+    if (targetUrl.origin !== window.location.origin) {
+      return
+    }
+
+    if (targetUrl.searchParams.has('geo')) {
+      targetUrl.searchParams.delete('geo')
+    }
+
+    const nextHref = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (nextHref === currentHref) {
+      return
+    }
+
+    onNavigate(nextHref)
+  })
 }
