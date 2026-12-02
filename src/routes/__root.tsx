@@ -18,6 +18,12 @@ import {
 import { CatalogProvider, loadInitialCatalog } from '#/lib/catalogContext'
 import { COLOR_SCHEME_INIT_SCRIPT } from '#/lib/colorScheme'
 import { registerPwaLaunchConsumer } from '#/lib/pwaInstall'
+import {
+  UMAMI_ENABLED,
+  UMAMI_PROXY_HOST_URL,
+  UMAMI_PROXY_SCRIPT_PATH,
+  UMAMI_WEBSITE_ID,
+} from '#/lib/umami'
 
 import appCss from '../styles.css?url'
 
@@ -154,6 +160,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <meta content="light dark" name="color-scheme" />
         <meta content="#e4e5e9" data-app-theme-color="true" name="theme-color" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
+        {UMAMI_ENABLED ? (
+          <script
+            data-host-url={UMAMI_PROXY_HOST_URL}
+            data-website-id={UMAMI_WEBSITE_ID}
+            defer
+            src={UMAMI_PROXY_SCRIPT_PATH}
+          />
+        ) : null}
       </head>
       <body>
         <CatalogProvider catalog={catalog}>

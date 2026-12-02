@@ -515,12 +515,14 @@ export function ShareButton() {
         return (
           <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed">
             <li>
-              查看地址栏右侧是否有{' '}
-              <strong className="font-medium text-(--modal-text)">「安装」</strong>{' '}
-              图标，若有可直接点击安装
+              若已安装过 {siteTitle}，可直接点击地址栏右侧的{' '}
+              <strong className="font-medium text-(--modal-text)">「在应用中打开」</strong>{' '}
+              图标切回独立窗口
             </li>
             <li>
-              或点击浏览器右上角菜单，选择{' '}
+              若尚未安装，点击地址栏右侧的{' '}
+              <strong className="font-medium text-(--modal-text)">「安装」</strong>{' '}
+              图标，或在浏览器右上角菜单中选择{' '}
               <strong className="font-medium text-(--modal-text)">
                 「保存并分享 → 安装 {siteTitle}…」
               </strong>

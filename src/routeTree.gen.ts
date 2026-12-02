@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as AlbumAlbumSlugRouteImport } from './routes/album.$albumSlug'
+import { Route as MSDotjsRouteImport } from './routes/m/s[.]js'
+import { Route as MApiSendRouteImport } from './routes/m/api/send'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +30,59 @@ const AlbumAlbumSlugRoute = AlbumAlbumSlugRouteImport.update({
   path: '/album/$albumSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MSDotjsRoute = MSDotjsRouteImport.update({
+  id: '/m/s.js',
+  path: '/m/s.js',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MApiSendRoute = MApiSendRouteImport.update({
+  id: '/m/api/send',
+  path: '/m/api/send',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
+  '/m/s.js': typeof MSDotjsRoute
+  '/m/api/send': typeof MApiSendRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
+  '/m/s.js': typeof MSDotjsRoute
+  '/m/api/send': typeof MApiSendRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/player': typeof PlayerRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
+  '/m/s.js': typeof MSDotjsRoute
+  '/m/api/send': typeof MApiSendRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/player' | '/album/$albumSlug'
+  fullPaths: '/' | '/player' | '/album/$albumSlug' | '/m/s.js' | '/m/api/send'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/player' | '/album/$albumSlug'
-  id: '__root__' | '/' | '/player' | '/album/$albumSlug'
+  to: '/' | '/player' | '/album/$albumSlug' | '/m/s.js' | '/m/api/send'
+  id:
+    | '__root__'
+    | '/'
+    | '/player'
+    | '/album/$albumSlug'
+    | '/m/s.js'
+    | '/m/api/send'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayerRoute: typeof PlayerRoute
   AlbumAlbumSlugRoute: typeof AlbumAlbumSlugRoute
+  MSDotjsRoute: typeof MSDotjsRoute
+  MApiSendRoute: typeof MApiSendRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +108,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlbumAlbumSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/m/s.js': {
+      id: '/m/s.js'
+      path: '/m/s.js'
+      fullPath: '/m/s.js'
+      preLoaderRoute: typeof MSDotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/m/api/send': {
+      id: '/m/api/send'
+      path: '/m/api/send'
+      fullPath: '/m/api/send'
+      preLoaderRoute: typeof MApiSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +129,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayerRoute: PlayerRoute,
   AlbumAlbumSlugRoute: AlbumAlbumSlugRoute,
+  MSDotjsRoute: MSDotjsRoute,
+  MApiSendRoute: MApiSendRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
