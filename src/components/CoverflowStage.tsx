@@ -67,11 +67,11 @@ interface PointerHistorySample {
 function rubberband(offset: number, min: number, max: number): number {
   if (offset < min) {
     const overshoot = min - offset
-    return min - (overshoot * 0.55) / (1 + overshoot * 0.45)
+    return min - (overshoot * 0.72) / (1 + overshoot * 0.3)
   }
   if (offset > max) {
     const overshoot = offset - max
-    return max + (overshoot * 0.55) / (1 + overshoot * 0.45)
+    return max + (overshoot * 0.72) / (1 + overshoot * 0.3)
   }
   return offset
 }
@@ -639,8 +639,8 @@ export function CoverflowStage() {
 
       const nextOffset = clamp(
         state.offset + rawDelta / Math.max(90, slotSpacing * 1.15),
-        -0.35,
-        maxIndex + 0.35
+        -1.15,
+        maxIndex + 1.15
       )
       state.offset = rubberband(nextOffset, 0, maxIndex)
       applyFrame()

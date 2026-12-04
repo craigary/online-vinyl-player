@@ -80,7 +80,8 @@ const EMPTY_DECK_BG = '#26282d'
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 const LANDSCAPE_STRIDE_MULTIPLIER = 1.5
 const LANDSCAPE_JACKET_PARALLAX = 0.7
-const LANDSCAPE_VINYL_PARALLAX = 1.2
+const LANDSCAPE_VINYL_TUCK_PCT = -78
+const LANDSCAPE_VINYL_TUCK_SLOPE = 0.55
 const PORTRAIT_STRIDE_MULTIPLIER = 1.4
 const PORTRAIT_STAGE_BOX_CLASS =
   'relative aspect-square w-[min(120dvw,74dvh)] shrink-0 translate-x-[-18%] transition-[width,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(78dvw,58dvh)] sm:translate-x-[-5%]'
@@ -101,6 +102,29 @@ function getSlideStride(containerWidth?: number): number {
 
 function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length
+}
+
+/**
+ * Computes the vinyl's horizontal tuck percentage inside its jacket for a given carousel slot.
+ * Always tucks inward (negative X) symmetrically regardless of whether the user swipes left or right.
+ */
+function getLandscapeVinylTuckPct(slot: -1 | 0 | 1, slideOffsetX: number): number {
+  if (slideOffsetX === 0) {
+    return slot === 0 ? 0 : LANDSCAPE_VINYL_TUCK_PCT
+  }
+  if (typeof window === 'undefined') {
+    return slot === 0 ? 0 : LANDSCAPE_VINYL_TUCK_PCT
+  }
+  const viewportWidth = window.innerWidth || 800
+  const viewportHeight = window.innerHeight || 600
+  const stride = viewportWidth * LANDSCAPE_STRIDE_MULTIPLIER
+  const vinylSize = Math.min(viewportWidth * 0.38, viewportHeight * 0.6, 446)
+  const maxTuckPx = (Math.abs(LANDSCAPE_VINYL_TUCK_PCT) / 100) * vinylSize
+  const tuckTravelPx = (2 * maxTuckPx) / LANDSCAPE_VINYL_TUCK_SLOPE
+  const absDistance = Math.abs(slot * stride + slideOffsetX)
+  const t = clamp(absDistance / Math.max(1, tuckTravelPx), 0, 1)
+  const eased = 1 - (1 - t) * (1 - t)
+  return LANDSCAPE_VINYL_TUCK_PCT * eased
 }
 
 const DEFAULT_SITE_TITLE = `${DEFAULT_ARTIST_NAME} FM`
@@ -1382,28 +1406,31 @@ function NowPlayingPage() {
           </div>
         ) : null}
 
-        {/* Layer 2 (z-15): Continuously draggable 3-slot parallax jacket (0.70x) + vinyl (1.20x) carousel */}
+        {/* Layer 2 (z-15): Continuously draggable 3-slot jacket + symmetric tucked vinyl carousel */}
         <div className="absolute inset-0 z-15">
           {carouselSlots.map(({ slot, album, track }) => {
             const isCenterSlot = slot === 0
             const slotCoverUrl = getAlbumCoverUrl(album)
-            const vinylBasePct = slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_VINYL_PARALLAX * 100
             const jacketBasePct =
               slot * LANDSCAPE_STRIDE_MULTIPLIER * LANDSCAPE_JACKET_PARALLAX * 100
-            const vinylTransform =
-              mountPhase === 'entering' || isRouteSlideEntering
-                ? 'translate3d(-145%, 0, 0)'
-                : `translate3d(calc(${vinylBasePct}% + ${(slideOffsetX * LANDSCAPE_VINYL_PARALLAX).toFixed(1)}px), 0, 0)`
             const jacketTransform =
               mountPhase === 'entering' || isRouteSlideEntering
                 ? 'translate3d(-115%, 0, 0)'
                 : `translate3d(calc(${jacketBasePct}% + ${(slideOffsetX * LANDSCAPE_JACKET_PARALLAX).toFixed(1)}px), 0, 0)`
+            const vinylTransform =
+              mountPhase === 'entering' || isRouteSlideEntering
+                ? 'translate3d(-145%, 0, 0)'
+                : jacketTransform
+            const vinylTuckPct =
+              mountPhase === 'entering' || isRouteSlideEntering
+                ? 0
+                : getLandscapeVinylTuckPct(slot, slideOffsetX)
             return (
               <div
                 className="pointer-events-none absolute inset-0"
                 key={`${slot}-${album.slug}-${track.id}`}
               >
-                {/* Vinyl disc layer (moves faster: 1.20x, sits behind the opaque jacket opening) */}
+                {/* Vinyl disc layer (tracks jacket horizontally, tucks symmetrically behind opaque sleeve on left & right drags) */}
                 <div
                   className="pointer-events-none absolute inset-0 z-1 flex items-center justify-center pr-16 pb-28 will-change-transform"
                   style={{
@@ -1414,32 +1441,40 @@ function NowPlayingPage() {
                   <div className="relative flex items-center">
                     <div className="aspect-square w-[min(39dvw,62dvh,460px)]" />
                     <div
-                      className={`pointer-events-auto relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)] ${
+                      className={`pointer-events-none relative ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)] ${
                         hasMatchedJacketTransition && isRouteEntering ? 'will-change-transform' : ''
                       }`}
                       style={matchedVinylStyle}
                     >
                       <div
-                        className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
-                        }`}
+                        className="pointer-events-auto relative h-full w-full will-change-transform"
+                        style={{
+                          transform: `translate3d(${vinylTuckPct.toFixed(2)}%, 0, 0)`,
+                          transition: carouselTransition,
+                        }}
                       >
-                        <VinylDisc
-                          album={album}
-                          artistName={catalog.artist.name}
-                          className="h-full w-full"
-                          coverUrl={slotCoverUrl}
-                          isPlaying={isCenterSlot && isTonearmEngaged}
-                          labelStyle="cover"
-                          onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
-                          track={track}
-                        />
+                        <div
+                          className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
+                          }`}
+                        >
+                          <VinylDisc
+                            album={album}
+                            artistName={catalog.artist.name}
+                            className="h-full w-full"
+                            coverUrl={slotCoverUrl}
+                            isPlaying={isCenterSlot && isTonearmEngaged}
+                            labelStyle="cover"
+                            onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
+                            track={track}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Album jacket layer (always opaque, moves slower: 0.70x, solidly covers vinyl) */}
+                {/* Album jacket layer (always opaque, solidly covers tucked vinyl) */}
                 <div
                   className="pointer-events-none absolute inset-0 z-2 flex items-center justify-center pr-16 pb-28 will-change-transform"
                   style={{
