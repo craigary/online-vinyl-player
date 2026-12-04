@@ -54,6 +54,8 @@ export const Route = createRootRoute({
         { title: siteTitle },
         { name: 'description', content: siteDescription },
         { name: 'apple-mobile-web-app-title', content: siteTitle },
+        // { name: 'google', content: 'notranslate' },
+        { name: 'googlebot', content: 'notranslate' },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: siteTitle },
         ...(HOME_URL ? [{ property: 'og:url', content: HOME_URL }] : []),

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
 import { Route as AlbumAlbumSlugRouteImport } from './routes/album.$albumSlug'
@@ -19,6 +20,11 @@ import { Route as MApiSendRouteImport } from './routes/m/api/send'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
+  id: '/manifest.webmanifest',
+  path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlayerRoute = PlayerRouteImport.update({
@@ -49,6 +55,7 @@ const MApiSendRoute = MApiSendRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/player': typeof PlayerRoute
   '/version.json': typeof VersionDotjsonRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/player': typeof PlayerRoute
   '/version.json': typeof VersionDotjsonRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/player': typeof PlayerRoute
   '/version.json': typeof VersionDotjsonRoute
   '/album/$albumSlug': typeof AlbumAlbumSlugRoute
@@ -76,6 +85,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/manifest.webmanifest'
     | '/player'
     | '/version.json'
     | '/album/$albumSlug'
@@ -84,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/manifest.webmanifest'
     | '/player'
     | '/version.json'
     | '/album/$albumSlug'
@@ -92,6 +103,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/manifest.webmanifest'
     | '/player'
     | '/version.json'
     | '/album/$albumSlug'
@@ -101,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   PlayerRoute: typeof PlayerRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
   AlbumAlbumSlugRoute: typeof AlbumAlbumSlugRoute
@@ -115,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manifest.webmanifest': {
+      id: '/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/manifest.webmanifest'
+      preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/player': {
@@ -157,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   PlayerRoute: PlayerRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
   AlbumAlbumSlugRoute: AlbumAlbumSlugRoute,

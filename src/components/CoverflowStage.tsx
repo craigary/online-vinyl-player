@@ -47,6 +47,8 @@ interface PhysicsState {
   offset: number
   velocity: number
   target: number | null
+  hasOvershot: boolean
+  springMode: 'touch' | 'wheel'
   isDragging: boolean
   tiltX: number
   tiltY: number
@@ -67,11 +69,11 @@ interface PointerHistorySample {
 function rubberband(offset: number, min: number, max: number): number {
   if (offset < min) {
     const overshoot = min - offset
-    return min - (overshoot * 0.72) / (1 + overshoot * 0.3)
+    return min - (overshoot * 0.84) / (1 + overshoot * 0.22)
   }
   if (offset > max) {
     const overshoot = offset - max
-    return max + (overshoot * 0.72) / (1 + overshoot * 0.3)
+    return max + (overshoot * 0.84) / (1 + overshoot * 0.22)
   }
   return offset
 }
@@ -79,7 +81,13 @@ function rubberband(offset: number, min: number, max: number): number {
 function projectOffset(current: number, velocityPerSec: number): number {
   const decelerationRate = 0.996
   const projection = ((velocityPerSec / 1000) * decelerationRate) / (1 - decelerationRate)
-  return current + projection * 0.18
+  return current + projection * 0.72
+}
+
+function getDragSpacing(orientation: 'landscape' | 'portrait', slotSpacing: number): number {
+  return orientation === 'portrait'
+    ? Math.max(54, slotSpacing * 0.68)
+    : Math.max(64, slotSpacing * 0.78)
 }
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
@@ -134,6 +142,8 @@ export function CoverflowStage() {
     offset: initialShelfOffset,
     velocity: 0,
     target: initialIndex,
+    hasOvershot: false,
+    springMode: 'wheel',
     isDragging: false,
     tiltX: 0,
     tiltY: 0,
@@ -320,9 +330,22 @@ export function CoverflowStage() {
 
       if (!state.isDragging && state.target !== null) {
         const displacement = state.offset - state.target
-        // Critically damped-leaning spring (omega ~ 12, zeta ~ 0.9)
-        const stiffness = 148
-        const damping = 22
+        let stiffness: number
+        let damping: number
+        if (state.springMode === 'touch') {
+          const isMovingAway = displacement * state.velocity > 0
+          if (isMovingAway) {
+            state.hasOvershot = true
+          }
+          // Uniform unhurried tempo across ends & middle; critically damped on return so there is no 2nd bounce
+          stiffness = isMovingAway ? 58 : state.hasOvershot ? 62 : 58
+          damping = isMovingAway ? 7.5 : state.hasOvershot ? 15.7 : 9.5
+        } else {
+          const isEdgeReturn = state.offset < 0 || state.offset > maxIndex || state.hasOvershot
+          // Softer cushion when returning from first/last album; crisp smooth settle inside the shelf
+          stiffness = isEdgeReturn ? 110 : 148
+          damping = isEdgeReturn ? 20 : 22.5
+        }
         const accel = -stiffness * displacement - damping * state.velocity
         state.velocity += accel * dt
         state.offset += state.velocity * dt
@@ -330,6 +353,7 @@ export function CoverflowStage() {
         if (Math.abs(displacement) < 0.0008 && Math.abs(state.velocity) < 0.004) {
           state.offset = state.target
           state.velocity = 0
+          state.hasOvershot = false
         } else {
           needsMoreFrames = true
         }
@@ -383,13 +407,16 @@ export function CoverflowStage() {
     }
 
     rafIdRef.current = window.requestAnimationFrame(tick)
-  }, [applyFrame])
+  }, [applyFrame, maxIndex])
 
   const snapToIndex = useCallback(
     (index: number, initialVelocity = 0) => {
       const clamped = clamp(Math.round(index), 0, maxIndex)
       const state = physicsRef.current
       state.target = clamped
+      state.hasOvershot =
+        (state.offset < 0 && initialVelocity >= 0) ||
+        (state.offset > maxIndex && initialVelocity <= 0)
       if (reducedMotion) {
         state.offset = clamped
         state.velocity = 0
@@ -632,17 +659,27 @@ export function CoverflowStage() {
       state.isDragging = false
       state.target = null
       state.velocity = 0
+      state.springMode = 'wheel'
+      suppressHoverUntilMoveRef.current = true
+      if (hoveredIndexRef.current !== null) {
+        hoveredIndexRef.current = null
+        setHoveredIndex(null)
+      }
       if (isDraggingRef.current) {
         isDraggingRef.current = false
         setIsDragging(false)
       }
 
-      const nextOffset = clamp(
-        state.offset + rawDelta / Math.max(90, slotSpacing * 1.15),
-        -1.15,
-        maxIndex + 1.15
-      )
-      state.offset = rubberband(nextOffset, 0, maxIndex)
+      const wheelDelta = rawDelta / Math.max(85, slotSpacing * 0.92)
+      const isPushingPastEdge =
+        (state.offset < 0 && wheelDelta < 0) || (state.offset > maxIndex && wheelDelta > 0)
+      if (isPushingPastEdge) {
+        const overshoot = state.offset < 0 ? -state.offset : state.offset - maxIndex
+        const dampedDelta = (wheelDelta * 0.45) / (1 + overshoot * 1.4)
+        state.offset = clamp(state.offset + dampedDelta, -0.85, maxIndex + 0.85)
+      } else {
+        state.offset = clamp(state.offset + wheelDelta, -0.85, maxIndex + 0.85)
+      }
       applyFrame()
 
       if (wheelTimerRef.current !== null) {
@@ -708,6 +745,14 @@ export function CoverflowStage() {
     physicsRef.current.isDragging = true
     physicsRef.current.target = null
     physicsRef.current.velocity = 0
+    physicsRef.current.springMode = event.pointerType === 'mouse' ? 'wheel' : 'touch'
+    if (event.pointerType !== 'mouse') {
+      suppressHoverUntilMoveRef.current = true
+      if (hoveredIndexRef.current !== null) {
+        hoveredIndexRef.current = null
+        setHoveredIndex(null)
+      }
+    }
     isDraggingRef.current = true
     setIsDragging(true)
   }
@@ -721,8 +766,23 @@ export function CoverflowStage() {
     const coord = orientation === 'landscape' ? event.clientX : event.clientY
     const deltaPx = pState.startCoord - coord
     lastDragDistanceRef.current = Math.max(lastDragDistanceRef.current, Math.abs(deltaPx))
+    if (lastDragDistanceRef.current >= 6) {
+      suppressHoverUntilMoveRef.current = true
+      if (hoveredIndexRef.current !== null) {
+        hoveredIndexRef.current = null
+        setHoveredIndex(null)
+      }
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // Ignore capture failures for synthetic or ended pointers
+        }
+      }
+    }
 
-    const rawOffset = pState.startOffset + deltaPx / Math.max(70, slotSpacing)
+    const dragSpacing = getDragSpacing(orientation, slotSpacing)
+    const rawOffset = pState.startOffset + deltaPx / dragSpacing
     const boundedOffset = rubberband(rawOffset, 0, maxIndex)
     physicsRef.current.offset = boundedOffset
     applyFrame()
@@ -744,6 +804,13 @@ export function CoverflowStage() {
     pState.pointerId = null
     isDraggingRef.current = false
     setIsDragging(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      } catch {
+        // Ignore release failures
+      }
+    }
 
     if (lastDragDistanceRef.current < 6) {
       snapToIndex(Math.round(physicsRef.current.offset))
@@ -751,18 +818,19 @@ export function CoverflowStage() {
     }
 
     const now = performance.now()
-    const recent = pState.history.find((item) => now - item.time <= 120) ?? pState.history[0]
+    const recent = pState.history.find((item) => now - item.time <= 80) ?? pState.history[0]
     const latest = pState.history.at(-1)
 
+    const dragSpacing = getDragSpacing(orientation, slotSpacing)
     let velocityItemsPerSec = 0
     if (recent && latest && latest.time > recent.time) {
       const dtSec = (latest.time - recent.time) / 1000
       const deltaCoord = recent.pos - latest.pos
-      velocityItemsPerSec = deltaCoord / slotSpacing / dtSec
+      velocityItemsPerSec = deltaCoord / dragSpacing / dtSec
     }
 
     const projected = projectOffset(physicsRef.current.offset, velocityItemsPerSec)
-    snapToIndex(projected, clamp(velocityItemsPerSec, -18, 18))
+    snapToIndex(projected, clamp(velocityItemsPerSec, -32, 32))
   }
 
   const openAlbumAtIndex = useCallback(

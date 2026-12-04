@@ -349,9 +349,9 @@ export function ShareButton() {
     }
     const copied = await copyTextToClipboard(url)
     if (copied) {
-      showToast('已复制链接', { id: 'copy-link', tone: 'success' })
+      showToast('已拷贝链接', { id: 'copy-link', tone: 'success' })
     } else {
-      showToast('复制失败，请手动复制', { id: 'copy-link', tone: 'error' })
+      showToast('拷贝失败，请手动拷贝', { id: 'copy-link', tone: 'error' })
     }
   }
 

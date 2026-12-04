@@ -72,9 +72,6 @@ let cachedSnapshot: PwaInstallState = SERVER_SNAPSHOT
 const listeners = new Set<() => void>()
 
 function detectStandalone(): boolean {
-  if (installedInSession) {
-    return true
-  }
   if (typeof window === 'undefined') {
     return false
   }
@@ -129,10 +126,13 @@ function refreshDesktopInstalledState(): void {
 }
 
 function computeSnapshot(): PwaInstallState {
-  const isStandalone = detectStandalone()
-  const canOpenInstalledApp = !isStandalone && installedOnDesktopChromium
+  const desktopChromium = isDesktopChromium()
+  const isStandalone = detectStandalone() || (installedInSession && !desktopChromium)
+  const canOpenInstalledApp =
+    !isStandalone && (installedOnDesktopChromium || (installedInSession && desktopChromium))
   const isMobile = detectMobileDevice()
-  const canPromptNative = !isStandalone && !installedOnDesktopChromium && deferredPrompt !== null
+  const canPromptNative =
+    !isStandalone && !installedInSession && !installedOnDesktopChromium && deferredPrompt !== null
 
   if (
     cachedSnapshot.isStandalone === isStandalone &&
@@ -183,6 +183,7 @@ function ensureInitialized(): void {
       refreshDesktopInstalledState()
     }
   })
+  window.addEventListener('focus', refreshDesktopInstalledState)
 
   for (const query of STANDALONE_QUERIES) {
     window.matchMedia(query).addEventListener('change', emitChange)
