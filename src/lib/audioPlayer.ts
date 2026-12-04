@@ -13,8 +13,10 @@ import {
   getClientAlbums,
   getClientCatalog,
   getMediaUrl,
+  getOgCoverUrl,
   getTrackAudioUrl,
   getTrackAudioVersion,
+  isOptimizedCoverUnavailable,
   isTrackUnavailable,
   type Album,
   type Track,
@@ -86,7 +88,6 @@ let lastPersistedAt = 0
 let activeLyricsTrackId: string | null = null
 let activeLyrics: Array<LyricLine> | null = null
 let lyricTimerId: number | null = null
-let mediaSessionHandlersBound = false
 let lastMediaSessionSignature: string | null = null
 const listeners = new Set<() => void>()
 const metaListeners = new Set<() => void>()
@@ -125,6 +126,9 @@ function flushPersistedPlayback(): void {
 function handleVisibilityChange(): void {
   if (document.visibilityState === 'hidden') {
     persistPlayback(true)
+  }
+  if (getActiveTrackContext()) {
+    syncMediaSessionActionHandlers()
   }
   syncMediaSessionMetadata()
   syncMediaSessionPositionState()
@@ -372,6 +376,7 @@ function getAudioElement(): HTMLAudioElement | null {
         duration: Number.isFinite(audioEl.duration) ? audioEl.duration : state.duration,
         isLoading: false,
       })
+      syncMediaSessionActionHandlers()
       syncMediaSessionMetadata()
       syncMediaSessionPositionState()
     })
@@ -403,6 +408,7 @@ function getAudioElement(): HTMLAudioElement | null {
       }
       setState({ isPlaying: true, isLoading: false, error: null })
       persistPlayback(true)
+      syncMediaSessionActionHandlers()
       syncMediaSessionMetadata()
       syncMediaSessionPositionState()
     })
@@ -504,7 +510,7 @@ function clearLyricSyncTimer(): void {
 
 function setMediaSessionActionHandler(
   action: MediaSessionAction,
-  handler: MediaSessionActionHandler
+  handler: MediaSessionActionHandler | null
 ): void {
   try {
     navigator.mediaSession.setActionHandler(action, handler)
@@ -513,23 +519,21 @@ function setMediaSessionActionHandler(
   }
 }
 
-function bindMediaSessionActionHandlers(): void {
-  if (
-    mediaSessionHandlersBound ||
-    typeof navigator === 'undefined' ||
-    !('mediaSession' in navigator)
-  ) {
+function syncMediaSessionActionHandlers(): void {
+  if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
     return
   }
-  mediaSessionHandlersBound = true
 
   setMediaSessionActionHandler('play', () => togglePlayPause(true))
   setMediaSessionActionHandler('pause', () => togglePlayPause(false))
+  // Explicitly clear ±10s skip handlers so iOS Lock Screen / Control Center shows previous/next track
+  setMediaSessionActionHandler('seekbackward', null)
+  setMediaSessionActionHandler('seekforward', null)
   setMediaSessionActionHandler('previoustrack', () => playPrevTrack({ autoPlay: state.isPlaying }))
   setMediaSessionActionHandler('nexttrack', () => playNextTrack({ autoPlay: state.isPlaying }))
   setMediaSessionActionHandler('seekto', (details) => {
     if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
-      seekTo(details.seekTime)
+      seekTo(details.seekTime, { fastSeek: Boolean(details.fastSeek) })
     }
   })
 }
@@ -598,19 +602,23 @@ function syncMediaSessionMetadata(force = false): void {
   const { lyricText, nextChangeTime } = resolveMediaSessionLyric(lines, currentTime)
 
   const artist = lyricText ?? getClientCatalog()?.artist.name ?? DEFAULT_ARTIST_NAME
-  const coverUrl = getMediaUrl(album.cover.key)
+  const optimizedCoverUrl = isOptimizedCoverUnavailable() ? null : getOgCoverUrl(album.cover.key)
+  const coverUrl = optimizedCoverUrl ?? getMediaUrl(album.cover.key)
+  const artworkSize = optimizedCoverUrl ? '600x600' : '512x512'
   const signature = `${track.id}\0${track.title}\0${artist}\0${album.title}\0${coverUrl ?? ''}`
 
   if (force || signature !== lastMediaSessionSignature) {
     lastMediaSessionSignature = signature
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-      bindMediaSessionActionHandlers()
+      if (force) {
+        syncMediaSessionActionHandlers()
+      }
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist,
           album: album.title,
-          artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
+          artwork: coverUrl ? [{ src: coverUrl, sizes: artworkSize, type: 'image/jpeg' }] : [],
         })
       } catch {
         // Ignore unsupported MediaSession metadata errors
@@ -924,8 +932,6 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
   })
   persistPlayback(true)
   prepareTrackLyrics(album, track)
-  syncMediaSessionMetadata(true)
-  syncMediaSessionPositionState()
 
   startElementPlayback({
     album,
@@ -935,6 +941,8 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
     nextTime,
     track,
   })
+  syncMediaSessionMetadata(true)
+  syncMediaSessionPositionState()
 }
 
 export function togglePlayPause(forcePlay?: boolean): void {
@@ -979,8 +987,6 @@ export function togglePlayPause(forcePlay?: boolean): void {
       error: null,
     })
     prepareTrackLyrics(album, track)
-    syncMediaSessionMetadata()
-    syncMediaSessionPositionState()
 
     startElementPlayback({
       album,
@@ -990,6 +996,8 @@ export function togglePlayPause(forcePlay?: boolean): void {
       nextTime: state.currentTime,
       track,
     })
+    syncMediaSessionMetadata()
+    syncMediaSessionPositionState()
   } else {
     playRequestId += 1
     cancelScheduledCaching()
@@ -1099,22 +1107,32 @@ export function playPrevTrack(options?: PlayTrackOptions): void {
   }
 }
 
-export function seekTo(seconds: number): void {
+export interface SeekToOptions {
+  fastSeek?: boolean
+}
+
+export function seekTo(seconds: number, options?: SeekToOptions): void {
   const maxDuration =
-    state.duration > 0
-      ? state.duration
-      : isLoadedAudioCurrent() && audioEl && Number.isFinite(audioEl.duration)
-        ? audioEl.duration
+    isLoadedAudioCurrent() && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0
+      ? audioEl.duration
+      : state.duration > 0
+        ? state.duration
         : 0
   const clamped = Math.max(0, Math.min(maxDuration, seconds))
   if (isLoadedAudioCurrent() && audioEl && audioEl.readyState >= 1) {
-    audioEl.currentTime = clamped
+    if (options?.fastSeek && typeof audioEl.fastSeek === 'function') {
+      audioEl.fastSeek(clamped)
+    } else {
+      audioEl.currentTime = clamped
+    }
     pendingSeekTime = null
   } else {
     pendingSeekTime = clamped
   }
   setState({ currentTime: clamped })
-  persistPlayback(true)
-  syncMediaSessionMetadata()
+  if (!options?.fastSeek) {
+    persistPlayback(true)
+    syncMediaSessionMetadata()
+  }
   syncMediaSessionPositionState()
 }

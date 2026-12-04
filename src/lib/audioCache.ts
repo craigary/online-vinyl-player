@@ -281,8 +281,19 @@ export async function getCachedTrackMedia(
       lastPlayedAt: now,
     })
 
+    const resolvedType =
+      blobEntry.blob.type && blobEntry.blob.type !== 'application/octet-stream'
+        ? blobEntry.blob.type
+        : meta.mimeType && meta.mimeType !== 'application/octet-stream'
+          ? meta.mimeType
+          : 'audio/mp4'
+    const blob =
+      blobEntry.blob.type === resolvedType
+        ? blobEntry.blob
+        : blobEntry.blob.slice(0, blobEntry.blob.size, resolvedType)
+
     return {
-      blob: blobEntry.blob,
+      blob,
       lyrics: meta.lyrics,
     }
   } catch {
@@ -406,17 +417,27 @@ export async function cacheTrackAudio({
       if (!response.ok) {
         return false
       }
-      const blob = await response.blob()
-      if (signal?.aborted || blob.size === 0 || blob.size > AUDIO_CACHE_MAX_BYTES) {
+      const rawBlob = await response.blob()
+      if (signal?.aborted || rawBlob.size === 0 || rawBlob.size > AUDIO_CACHE_MAX_BYTES) {
         return false
       }
+
+      const headerMime = response.headers.get('content-type')?.split(';')[0]?.trim()
+      const resolvedMime =
+        rawBlob.type && rawBlob.type !== 'application/octet-stream'
+          ? rawBlob.type
+          : headerMime && headerMime !== 'application/octet-stream'
+            ? headerMime
+            : 'audio/mp4'
+      const blob =
+        rawBlob.type === resolvedMime ? rawBlob : rawBlob.slice(0, rawBlob.size, resolvedMime)
 
       const now = Date.now()
       const meta: CachedTrackMeta = {
         cachedAt: now,
         lastPlayedAt: now,
         lyrics,
-        mimeType: blob.type || response.headers.get('content-type') || 'audio/mp4',
+        mimeType: resolvedMime,
         sizeBytes: blob.size,
         trackId,
         version,
