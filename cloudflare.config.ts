@@ -6,8 +6,6 @@ export default defineConfig({
     compatibilityDate: '2026-11-24',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: '@tanstack/react-start/server-entry',
-    observability: {
-      enabled: true,
-    },
+    observability: { enabled: false },
   },
 })
