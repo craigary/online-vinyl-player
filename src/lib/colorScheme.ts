@@ -14,7 +14,7 @@ const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
  * <meta name="color-scheme" content="light dark"> and <meta name="theme-color"> in <head>.
  */
 export const COLOR_SCHEME_INIT_SCRIPT =
-  "try{var s=localStorage.getItem('color-scheme');var c=s==='dark'||s==='light'?s:'light dark';var r=document.documentElement;if(s==='dark'||s==='light'){r.dataset.colorScheme=s;}else{delete r.dataset.colorScheme;}var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content=c;var t=document.querySelector('meta[name=\"theme-color\"]');if(t){if(location.pathname==='/'){var d=c==='dark'||(c==='light dark'&&matchMedia('(prefers-color-scheme: dark)').matches);t.content=d?'#16171b':'#e4e5e9';}else if(location.pathname==='/player'){t.content='#26282d';}}}catch{}"
+  "try{var s=localStorage.getItem('color-scheme');var c=s==='dark'||s==='light'?s:'light dark';var r=document.documentElement;if(s==='dark'||s==='light'){r.dataset.colorScheme=s;}else{delete r.dataset.colorScheme;}var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content=c;var t=document.querySelector('meta[name=\"theme-color\"]');if(t){if(location.pathname==='/player'){t.content='#26282d';}else if(!location.pathname.startsWith('/album/')){var d=c==='dark'||(c==='light dark'&&matchMedia('(prefers-color-scheme: dark)').matches);t.content=d?'#16171b':'#e4e5e9';}}}catch{}"
 
 function parsePreference(value: string | null): ColorSchemePreference {
   if (value === 'dark' || value === 'light') {

@@ -8,6 +8,8 @@ import { PlayerDock } from '#/components/PlayerDock'
 import { ShareButton } from '#/components/ShareButton'
 import { SiteFooterControls } from '#/components/SiteFooterControls'
 import { SiteLogo } from '#/components/SiteLogo'
+import { Toaster } from '#/components/Toaster'
+import { registerAppUpdateChecker } from '#/lib/appVersion'
 import {
   DEFAULT_ARTIST_NAME,
   getAbsoluteSiteUrl,
@@ -131,6 +133,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     })
   }, [router])
 
+  useEffect(() => registerAppUpdateChecker(), [])
+
   useEffect(() => {
     const url = new URL(window.location.href)
     if (url.searchParams.has('geo')) {
@@ -177,6 +181,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <SiteFooterControls />
           <PlayerDock />
           <AlbumTransitionOverlay />
+          <Toaster />
         </CatalogProvider>
         <TanStackDevtools
           config={{

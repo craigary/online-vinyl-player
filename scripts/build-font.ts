@@ -31,8 +31,8 @@ const CHILL_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'chill-jinshu-song')
 const HONOR_REGULAR_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'honor-sans-cn-regular')
 const HONOR_MEDIUM_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'honor-sans-cn-medium')
 
-const CHILL_UI_TEXTS = ['未放置唱片']
-const MEDIUM_UI_TEXTS = ['播放暂停继续开启体感视差光影未放置唱片 DISC Disc · 0123456789-']
+const CHILL_UI_TEXTS = ['未放置唱片', '「让我查一下谷歌地图北仑怎么走」《杭州》']
+const MEDIUM_UI_TEXTS = ['播放暂停继续开启体感视差光影未放置唱片回到首页 DISC Disc · 0123456789-']
 
 function toUniqueCodePoints(texts: Array<string>, exclude?: ReadonlySet<number>): Array<number> {
   const seen = new Set<number>()

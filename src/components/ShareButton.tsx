@@ -14,6 +14,7 @@ import {
   triggerNativePwaInstall,
   usePwaInstallState,
 } from '#/lib/pwaInstall'
+import { showToast } from '#/lib/toast'
 
 const FEEDBACK_EMAIL = 'i@craigary.net'
 
@@ -37,14 +38,15 @@ interface WeChatModalState {
   qr: QrSvgData | null
 }
 
-async function copyTextToClipboard(text: string): Promise<void> {
+async function copyTextToClipboard(text: string): Promise<boolean> {
   if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') {
-    return
+    return false
   }
   try {
     await navigator.clipboard.writeText(text)
+    return true
   } catch {
-    // Ignore clipboard failures in restricted environments
+    return false
   }
 }
 
@@ -345,7 +347,12 @@ export function ShareButton() {
     if (!url) {
       return
     }
-    await copyTextToClipboard(url)
+    const copied = await copyTextToClipboard(url)
+    if (copied) {
+      showToast('已复制链接', { id: 'copy-link', tone: 'success' })
+    } else {
+      showToast('复制失败，请手动复制', { id: 'copy-link', tone: 'error' })
+    }
   }
 
   const installLabel = isMobile ? '添加到桌面' : '安装应用'

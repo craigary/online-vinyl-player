@@ -28,6 +28,7 @@ import {
   seedCachedTrackLyrics,
   type LyricLine,
 } from '#/lib/lyrics'
+import { showToast } from '#/lib/toast'
 
 export interface AudioPlayerState {
   albumSlug: string | null
@@ -119,7 +120,7 @@ function persistPlayback(force = false): void {
   }
 }
 
-function flushPersistedPlayback(): void {
+export function flushPersistedPlayback(): void {
   persistPlayback(true)
 }
 
@@ -452,6 +453,7 @@ function getAudioElement(): HTMLAudioElement | null {
       }
       cancelScheduledCaching()
       setState({ isPlaying: false, isLoading: false, error: '音频加载失败' })
+      showToast('音频加载失败，请重试', { id: 'audio-error', tone: 'error' })
       clearLyricSyncTimer()
       syncMediaSessionPositionState()
     })

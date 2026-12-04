@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
+import { showToast } from '#/lib/toast'
+
 export type GyroPermissionState = 'auto' | 'granted' | 'dismissed'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -146,9 +148,15 @@ export function useGyroPermission(reducedMotion: boolean) {
     }
     try {
       const result = await requestPermission()
-      setGyroPermission(result === 'granted' ? 'granted' : 'dismissed')
+      if (result === 'granted') {
+        setGyroPermission('granted')
+      } else {
+        setGyroPermission('dismissed')
+        showToast('未获得体感权限', { id: 'gyro-permission', tone: 'error' })
+      }
     } catch {
       setGyroPermission('dismissed')
+      showToast('未获得体感权限', { id: 'gyro-permission', tone: 'error' })
     }
   }, [])
 

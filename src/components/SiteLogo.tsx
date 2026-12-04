@@ -4,6 +4,7 @@ import { useId } from 'react'
 import {
   cancelAlbumTransition,
   triggerAlbumReturn,
+  triggerNotFoundExitToHome,
   triggerPlayerExitToHome,
 } from '#/lib/albumTransition'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
@@ -34,11 +35,7 @@ export function SiteLogo() {
   const albumSlug = rawAlbumSlug ? rawAlbumSlug.replace(/\/+$/, '') : null
   const viewedAlbum = albumSlug ? (albumMap.get(albumSlug) ?? null) : null
   const playingAlbum = player.albumSlug ? (albumMap.get(player.albumSlug) ?? null) : null
-
-  // Match ShareButton visibility: only show on the three primary routes
-  if (!isHome && !isPlayer && !viewedAlbum) {
-    return null
-  }
+  const usesShelfTheme = isHome || (!isPlayer && !viewedAlbum)
 
   const isDarkSurface = isPlayer
     ? playingAlbum
@@ -46,7 +43,7 @@ export function SiteLogo() {
       : true
     : Boolean(viewedAlbum?.theme.isDark)
 
-  const logoStyle = isHome
+  const logoStyle = usesShelfTheme
     ? {
         color: 'var(--logo-color)',
         filter: 'drop-shadow(0 1px 0 var(--logo-emboss))',
@@ -69,6 +66,9 @@ export function SiteLogo() {
       return
     }
     if (isPlayer && triggerPlayerExitToHome()) {
+      return
+    }
+    if (!viewedAlbum && triggerNotFoundExitToHome()) {
       return
     }
     cancelAlbumTransition()

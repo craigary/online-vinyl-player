@@ -56,6 +56,7 @@ import {
 } from '#/lib/catalog'
 import { getRegionalAlbumFn, useCatalog } from '#/lib/catalogContext'
 import { claimDocumentBackground } from '#/lib/colorScheme'
+import { showToast } from '#/lib/toast'
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
@@ -376,6 +377,7 @@ function AlbumDetailPage() {
   const handleSelectTrack = useCallback(
     (track: Track) => {
       if (isTrackUnavailable(track)) {
+        showToast('当前地区暂不可播放', { id: 'track-unavailable' })
         return
       }
       if (sharedTrackKey) {

@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+
 import { cloudflare } from '@cloudflare/vite-plugin'
 import nkzw from '@nkzw/oxlint-config/vite-plus'
 import tailwindcss from '@tailwindcss/vite'
@@ -9,6 +11,9 @@ import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus'
 
 // Avoid cloudflared's default QUIC (UDP) transport which is often blocked or unstable on mobile/corporate networks
 process.env.TUNNEL_TRANSPORT_PROTOCOL ??= 'http2'
+
+const appBuildId =
+  (process.env.APP_BUILD_ID ??= `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`)
 
 function buildFontsPlugin(): Plugin {
   let buildPromise: Promise<void> | null = null
@@ -34,6 +39,9 @@ function buildFontsPlugin(): Plugin {
 }
 
 const config = defineConfig({
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(appBuildId),
+  },
   staged: {
     '*': 'vp check --fix',
   },

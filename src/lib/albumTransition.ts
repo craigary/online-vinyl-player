@@ -41,7 +41,7 @@ export interface AlbumTransitionState {
 
 export interface ExitingPlayerPayload {
   albumSlug: string | null
-  backgroundColor: string
+  backgroundColor: string | null
 }
 
 export type JacketFlipDirection = 'to-player' | 'to-album'
@@ -73,6 +73,7 @@ let albumReturnHandler: (() => void) | null = null
 let albumToPlayerHandler: ((playingAlbumSlug: string) => void) | null = null
 let playerExitToHomeHandler: (() => void) | null = null
 let playerExitToAlbumHandler: (() => void) | null = null
+let notFoundExitToHomeHandler: (() => void) | null = null
 let exitingPlayerPayload: ExitingPlayerPayload | null = null
 const listeners = new Set<() => void>()
 
@@ -177,6 +178,23 @@ export function triggerPlayerExitToAlbum(): boolean {
     return false
   }
   playerExitToAlbumHandler()
+  return true
+}
+
+export function registerNotFoundExitToHomeHandler(handler: () => void): () => void {
+  notFoundExitToHomeHandler = handler
+  return () => {
+    if (notFoundExitToHomeHandler === handler) {
+      notFoundExitToHomeHandler = null
+    }
+  }
+}
+
+export function triggerNotFoundExitToHome(): boolean {
+  if (!notFoundExitToHomeHandler) {
+    return false
+  }
+  notFoundExitToHomeHandler()
   return true
 }
 

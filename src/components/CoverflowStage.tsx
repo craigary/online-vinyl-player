@@ -948,6 +948,12 @@ export function CoverflowStage() {
     syncHomeThemeColor(isDark)
   }, [isDark])
 
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = `${catalog.artist.name} FM`
+    }
+  }, [catalog.artist.name])
+
   // Prevent iOS Safari document scroll / rubber-band without locking html/body overflow (which breaks Liquid Glass edge-to-edge)
   useEffect(() => {
     const handleTouchMove = (event: TouchEvent) => {

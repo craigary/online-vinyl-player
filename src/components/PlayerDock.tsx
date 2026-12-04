@@ -8,6 +8,7 @@ import {
   triggerAlbumReturn,
   triggerAlbumToPlayer,
   triggerHomeToPlayer,
+  triggerNotFoundExitToHome,
   triggerPlayerExitToAlbum,
   triggerPlayerExitToHome,
 } from '#/lib/albumTransition'
@@ -37,14 +38,15 @@ export function PlayerDock() {
   const showGyroPrompt = needsGyroPermission && !reducedMotion && (isHome || isPlayer)
   const albumRouteMatch = pathname.startsWith('/album/') ? pathname.slice('/album/'.length) : null
   const viewedAlbum = albumRouteMatch ? (albumMap.get(albumRouteMatch) ?? null) : null
+  const usesShelfTheme = isHome || (!isPlayer && !viewedAlbum)
 
   const isDarkSurface = isPlayer
     ? playingAlbum
       ? playingAlbum.theme.isDark
       : true
     : Boolean(viewedAlbum?.theme.isDark)
-  const dockTheme = isHome ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
-  const dockColor = isHome
+  const dockTheme = usesShelfTheme ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
+  const dockColor = usesShelfTheme
     ? 'var(--glass-text)'
     : isDarkSurface
       ? 'rgba(255, 255, 255, 0.94)'
@@ -59,12 +61,12 @@ export function PlayerDock() {
       getMediaUrl(playingAlbum.cover.key))
     : null
 
-  const activePillBg = isHome
+  const activePillBg = usesShelfTheme
     ? 'var(--dock-pill-bg)'
     : isDarkSurface
       ? 'rgba(255, 255, 255, 0.2)'
       : 'rgba(18, 18, 22, 0.09)'
-  const middleGroupStyle = isHome
+  const middleGroupStyle = usesShelfTheme
     ? {
         backgroundColor: 'var(--dock-mid-bg)',
         boxShadow: 'inset 0 0 0 1px var(--dock-mid-ring)',
@@ -92,6 +94,9 @@ export function PlayerDock() {
       return
     }
     if (isPlayer && triggerPlayerExitToHome()) {
+      return
+    }
+    if (!viewedAlbum && triggerNotFoundExitToHome()) {
       return
     }
     cancelAlbumTransition()

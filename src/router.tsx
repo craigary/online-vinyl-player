@@ -1,10 +1,13 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 
+import { NotFoundPage } from '#/components/NotFoundPage'
+
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
+    defaultNotFoundComponent: NotFoundPage,
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,

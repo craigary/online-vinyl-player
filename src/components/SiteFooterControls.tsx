@@ -51,20 +51,16 @@ export function SiteFooterControls() {
   const albumSlug = rawAlbumSlug ? rawAlbumSlug.replace(/\/+$/, '') : null
   const viewedAlbum = albumSlug ? (albumMap.get(albumSlug) ?? null) : null
   const playingAlbum = player.albumSlug ? (albumMap.get(player.albumSlug) ?? null) : null
-
-  // Match ShareButton and SiteLogo visibility: only show on the three primary routes
-  if (!isHome && !isPlayer && !viewedAlbum) {
-    return null
-  }
+  const usesShelfTheme = isHome || (!isPlayer && !viewedAlbum)
 
   const isDarkSurface = isPlayer
     ? playingAlbum
       ? playingAlbum.theme.isDark
       : true
     : Boolean(viewedAlbum?.theme.isDark)
-  const buttonTheme = isHome ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
+  const buttonTheme = usesShelfTheme ? resolvedScheme : isDarkSurface ? 'dark' : 'light'
 
-  const colophonStyle = isHome
+  const colophonStyle = usesShelfTheme
     ? {
         color: 'var(--text-primary)',
         outlineColor: 'var(--text-primary)',
@@ -199,8 +195,8 @@ export function SiteFooterControls() {
         title="关于、致谢与免责声明"
       />
 
-      {/* Bottom-right color-scheme cycle button (home only): system -> dark -> light */}
-      {isHome ? (
+      {/* Bottom-right color-scheme cycle button (home & 404): system -> dark -> light */}
+      {usesShelfTheme ? (
         <LiquidGlassButton
           aria-label={colorSchemeLabel}
           containerClassName="fixed right-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] z-30 landscape:right-[29px] landscape:bottom-5"

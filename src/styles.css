@@ -800,3 +800,40 @@ dialog.app-modal::backdrop {
     }
   }
 }
+
+/* Headless Sonner layout rules (placed outside @layer with higher specificity than sonner's runtime-injected styles) */
+[data-sonner-toaster].vinyl-toaster {
+  --width: min(360px, calc(100vw - 32px));
+  font-family: inherit;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  [data-sonner-toaster].vinyl-toaster[data-x-position='center'] {
+    left: 50%;
+    right: auto;
+    width: calc(100vw - 32px);
+    transform: translateX(-50%);
+  }
+}
+
+@media (orientation: portrait) {
+  [data-sonner-toaster].vinyl-toaster[data-y-position='top'] {
+    top: calc(max(16px, env(safe-area-inset-top, 0px)) + 44px);
+  }
+}
+
+@media (orientation: landscape) {
+  [data-sonner-toaster].vinyl-toaster[data-y-position='top'] {
+    top: max(24px, env(safe-area-inset-top, 0px));
+  }
+}
+
+[data-sonner-toaster].vinyl-toaster [data-sonner-toast].vinyl-toast {
+  left: 0;
+  right: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
