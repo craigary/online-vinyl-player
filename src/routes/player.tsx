@@ -574,7 +574,7 @@ function NowPlayingPage() {
           startPose: rectToDetailSleevePose({
             rect,
             viewport,
-            depth: metrics.sleeveDepth,
+            depth: 0,
             size: unrotatedSize,
             rotateX: 0,
             rotateY: 0,
@@ -938,11 +938,11 @@ function NowPlayingPage() {
           attached = completeAlbumTransitionSetup(
             'to-player-match',
             incomingTransition.album.slug,
-            (tr) =>
+            () =>
               rectToDetailSleevePose({
                 rect,
                 viewport,
-                depth: tr.startPose.depth,
+                depth: 0,
                 size: unrotatedSize,
                 rotateX: 0,
                 rotateY: 0,

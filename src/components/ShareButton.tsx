@@ -10,6 +10,7 @@ import { useColorScheme } from '#/lib/colorScheme'
 import {
   getInstallGuideKind,
   type InstallGuideKind,
+  openInstalledPwa,
   triggerNativePwaInstall,
   usePwaInstallState,
 } from '#/lib/pwaInstall'
@@ -192,6 +193,21 @@ const installAppIcon = (
   </svg>
 )
 
+const openAppIcon = (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+  >
+    <path d="M14 4h6m0 0v6m0-6L10 14" />
+    <path d="M20 14v3.5A3.5 3.5 0 0 1 16.5 21h-9A3.5 3.5 0 0 1 4 17.5v-9A3.5 3.5 0 0 1 7.5 5H11" />
+  </svg>
+)
+
 const feedbackIcon = (
   <svg
     aria-hidden="true"
@@ -214,7 +230,7 @@ export function ShareButton() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
   const { resolvedScheme } = useColorScheme()
-  const { isMobile, isStandalone } = usePwaInstallState()
+  const { canOpenInstalledApp, isMobile, isStandalone } = usePwaInstallState()
   const [weChatModal, setWeChatModal] = useState<WeChatModalState | null>(null)
   const [installGuideModal, setInstallGuideModal] = useState<InstallGuideKind | null>(null)
 
@@ -407,14 +423,23 @@ export function ShareButton() {
     'separator',
     ...(!isStandalone
       ? [
-          {
-            label: installLabel,
-            icon: installAppIcon,
-            onSelect: () => {
-              swallowTrailingMenuClick()
-              void handleInstallApp()
-            },
-          },
+          canOpenInstalledApp
+            ? {
+                label: '打开应用',
+                icon: openAppIcon,
+                onSelect: () => {
+                  swallowTrailingMenuClick()
+                  openInstalledPwa(payload?.path ?? '/')
+                },
+              }
+            : {
+                label: installLabel,
+                icon: installAppIcon,
+                onSelect: () => {
+                  swallowTrailingMenuClick()
+                  void handleInstallApp()
+                },
+              },
         ]
       : []),
     {

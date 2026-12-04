@@ -9,9 +9,15 @@ export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
 }
 
+interface RelatedApplication {
+  readonly id?: string
+  readonly platform?: string
+  readonly url?: string
+}
+
 interface ExtendedNavigator extends Navigator {
   standalone?: boolean
-  install?: () => Promise<void>
+  getInstalledRelatedApps?: () => Promise<Array<RelatedApplication>>
 }
 
 interface LaunchParams {
@@ -37,6 +43,7 @@ export type InstallGuideKind =
 
 export interface PwaInstallState {
   isStandalone: boolean
+  canOpenInstalledApp: boolean
   isMobile: boolean
   canPromptNative: boolean
 }
@@ -47,24 +54,22 @@ const STANDALONE_QUERIES = [
   '(display-mode: fullscreen)',
 ] as const
 
+const PWA_PROTOCOL_PREFIX = 'web+lizhifm://'
+
 const SERVER_SNAPSHOT: PwaInstallState = {
   isStandalone: false,
+  canOpenInstalledApp: false,
   isMobile: false,
   canPromptNative: false,
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
 let installedInSession = false
+let installedOnDesktopChromium = false
+let installedCheckInFlight = false
 let initialized = false
 let cachedSnapshot: PwaInstallState = SERVER_SNAPSHOT
 const listeners = new Set<() => void>()
-
-function supportsWebInstallApi(): boolean {
-  if (typeof Navigator === 'undefined') {
-    return false
-  }
-  return typeof (Navigator.prototype as ExtendedNavigator).install === 'function'
-}
 
 function detectStandalone(): boolean {
   if (installedInSession) {
@@ -92,13 +97,46 @@ function detectMobileDevice(): boolean {
   return isTouchMobileUa || isIpad || isCoarsePointer
 }
 
+function isDesktopChromium(): boolean {
+  return !detectMobileDevice() && getInstallGuideKind() === 'desktop-chromium'
+}
+
+function refreshDesktopInstalledState(): void {
+  if (typeof window === 'undefined' || !isDesktopChromium()) {
+    return
+  }
+  const nav = window.navigator as ExtendedNavigator
+  if (typeof nav.getInstalledRelatedApps !== 'function' || installedCheckInFlight) {
+    return
+  }
+
+  installedCheckInFlight = true
+  void nav
+    .getInstalledRelatedApps()
+    .then((apps) => {
+      const nextInstalled = apps.some((app) => app.platform === 'webapp')
+      if (installedOnDesktopChromium !== nextInstalled) {
+        installedOnDesktopChromium = nextInstalled
+        emitChange()
+      }
+    })
+    .catch(() => {
+      // Ignore failures in restricted contexts (e.g. non-secure context or iframe)
+    })
+    .finally(() => {
+      installedCheckInFlight = false
+    })
+}
+
 function computeSnapshot(): PwaInstallState {
   const isStandalone = detectStandalone()
+  const canOpenInstalledApp = !isStandalone && installedOnDesktopChromium
   const isMobile = detectMobileDevice()
-  const canPromptNative = !isStandalone && (supportsWebInstallApi() || deferredPrompt !== null)
+  const canPromptNative = !isStandalone && !installedOnDesktopChromium && deferredPrompt !== null
 
   if (
     cachedSnapshot.isStandalone === isStandalone &&
+    cachedSnapshot.canOpenInstalledApp === canOpenInstalledApp &&
     cachedSnapshot.isMobile === isMobile &&
     cachedSnapshot.canPromptNative === canPromptNative
   ) {
@@ -107,6 +145,7 @@ function computeSnapshot(): PwaInstallState {
 
   cachedSnapshot = {
     isStandalone,
+    canOpenInstalledApp,
     isMobile,
     canPromptNative,
   }
@@ -129,6 +168,7 @@ function ensureInitialized(): void {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     deferredPrompt = event as BeforeInstallPromptEvent
+    installedOnDesktopChromium = false
     emitChange()
   })
 
@@ -138,11 +178,18 @@ function ensureInitialized(): void {
     emitChange()
   })
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      refreshDesktopInstalledState()
+    }
+  })
+
   for (const query of STANDALONE_QUERIES) {
     window.matchMedia(query).addEventListener('change', emitChange)
   }
   window.matchMedia('(pointer: coarse)').addEventListener('change', emitChange)
 
+  refreshDesktopInstalledState()
   computeSnapshot()
 }
 
@@ -179,41 +226,24 @@ export type NativeInstallOutcome = 'accepted' | 'dismissed' | 'unavailable'
  * (so the caller can fall back to manual instructions).
  */
 export async function triggerNativePwaInstall(): Promise<NativeInstallOutcome> {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || !deferredPrompt) {
     return 'unavailable'
   }
 
-  const nav = window.navigator as ExtendedNavigator
-  if (supportsWebInstallApi() && typeof nav.install === 'function') {
-    try {
-      await nav.install()
-      return 'accepted'
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return 'dismissed'
-      }
-      return 'unavailable'
+  // Save and clear the single-use event before awaiting the user's choice.
+  const promptEvent = deferredPrompt
+  deferredPrompt = null
+  emitChange()
+  try {
+    await promptEvent.prompt()
+    const { outcome } = await promptEvent.userChoice
+    return outcome
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return 'dismissed'
     }
+    return 'unavailable'
   }
-
-  if (deferredPrompt) {
-    // Save and clear the single-use event before awaiting the user's choice.
-    const promptEvent = deferredPrompt
-    deferredPrompt = null
-    emitChange()
-    try {
-      await promptEvent.prompt()
-      const { outcome } = await promptEvent.userChoice
-      return outcome
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return 'dismissed'
-      }
-      return 'unavailable'
-    }
-  }
-
-  return 'unavailable'
 }
 
 export function getInstallGuideKind(): InstallGuideKind {
@@ -254,14 +284,69 @@ export function getInstallGuideKind(): InstallGuideKind {
   return 'desktop-chromium'
 }
 
-/**
- * Consume PWA `launchQueue` launches (for `launch_handler.client_mode: "focus-existing"`),
- * forwarding same-origin URLs that differ from the current location to the SPA router.
- */
-export function registerPwaLaunchConsumer(onNavigate: (href: string) => void): void {
+export function openInstalledPwa(path = '/'): void {
   if (typeof window === 'undefined') {
     return
   }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  window.location.href = `${PWA_PROTOCOL_PREFIX}open?path=${encodeURIComponent(normalizedPath)}`
+}
+
+function parseProtocolLaunchHref(rawLaunch: string): string {
+  if (!rawLaunch.startsWith('web+lizhifm:')) {
+    return '/'
+  }
+  try {
+    const protocolUrl = new URL(rawLaunch)
+    const rawPath = protocolUrl.searchParams.get('path')
+    if (!rawPath) {
+      return '/'
+    }
+    const targetUrl = new URL(rawPath, window.location.origin)
+    if (targetUrl.origin !== window.location.origin) {
+      return '/'
+    }
+    if (targetUrl.searchParams.has('geo')) {
+      targetUrl.searchParams.delete('geo')
+    }
+    return `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+  } catch {
+    return '/'
+  }
+}
+
+function resolveLaunchHref(targetUrl: URL): string {
+  const rawLaunch = targetUrl.searchParams.get('launch')
+  if (rawLaunch !== null) {
+    return parseProtocolLaunchHref(rawLaunch)
+  }
+
+  if (targetUrl.searchParams.has('geo')) {
+    targetUrl.searchParams.delete('geo')
+  }
+
+  return `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+}
+
+/**
+ * Consume PWA `launchQueue` launches (for `launch_handler.client_mode: "focus-existing"`),
+ * forwarding same-origin URLs and `web+lizhifm://` protocol launches to the SPA router.
+ */
+export function registerPwaLaunchConsumer(
+  onNavigate: (href: string, options?: { replace?: boolean }) => void
+): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  let handledInitialLaunchHref: string | null = null
+  const initialUrl = new URL(window.location.href)
+  if (initialUrl.searchParams.has('launch')) {
+    handledInitialLaunchHref = initialUrl.href
+    const nextHref = resolveLaunchHref(initialUrl)
+    onNavigate(nextHref, { replace: true })
+  }
+
   const { launchQueue } = window as ExtendedWindow
   if (!launchQueue || typeof launchQueue.setConsumer !== 'function') {
     return
@@ -283,11 +368,13 @@ export function registerPwaLaunchConsumer(onNavigate: (href: string) => void): v
       return
     }
 
-    if (targetUrl.searchParams.has('geo')) {
-      targetUrl.searchParams.delete('geo')
+    if (handledInitialLaunchHref !== null && targetUrl.href === handledInitialLaunchHref) {
+      handledInitialLaunchHref = null
+      return
     }
+    handledInitialLaunchHref = null
 
-    const nextHref = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+    const nextHref = resolveLaunchHref(targetUrl)
     const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (nextHref === currentHref) {
       return

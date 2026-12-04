@@ -543,13 +543,21 @@ export function computeShelfSleevePose(params: {
 export function rectToDetailSleevePose(params: {
   rect: DOMRect
   viewport: { width: number; height: number }
-  depth: number
+  depth?: number
   size?: number
   rotateX?: number
   rotateY?: number
   rotateZ?: number
 }): Sleeve3DPose {
-  const { rect, viewport, depth, size = rect.width, rotateX = 0, rotateY = 0, rotateZ = 0 } = params
+  const {
+    rect,
+    viewport,
+    depth = 0,
+    size = rect.width,
+    rotateX = 0,
+    rotateY = 0,
+    rotateZ = 0,
+  } = params
   return {
     centerX: rect.left + rect.width / 2 - viewport.width / 2,
     centerY: rect.top + rect.height / 2 - viewport.height / 2,

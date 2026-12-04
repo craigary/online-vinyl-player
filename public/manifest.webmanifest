@@ -10,6 +10,19 @@
   "launch_handler": {
     "client_mode": ["focus-existing", "auto"]
   },
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.webmanifest",
+      "id": "/"
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+lizhifm",
+      "url": "/?launch=%s"
+    }
+  ],
   "background_color": "#e4e5e9",
   "theme_color": "#e4e5e9",
   "icons": [

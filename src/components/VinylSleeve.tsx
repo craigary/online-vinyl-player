@@ -165,6 +165,19 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
     orientation === 'landscape' ? 114 + tiltX * 10 + distance * 5 : 148 + tiltY * 10 + distance * 5
   const glossPosition = 48 + (orientation === 'landscape' ? tiltX : tiltY) * 10
 
+  const halfDepth = depth / 2
+  const halfSize = size / 2
+  const showSideFaces = depth > 0.1
+  const sideFaceOpacity = opacity * Math.min(1, Math.max(0, depth / 2.5))
+  const spineLabelOpacity = Math.min(1, Math.max(0, (depth - 4) / 6))
+  const edgeClipInset = Math.min(borderRadius, halfSize)
+  const verticalEdgeClip =
+    borderRadius > 0.05 ? `inset(${edgeClipInset.toFixed(2)}px 0)` : undefined
+  const horizontalEdgeClip =
+    borderRadius > 0.05 ? `inset(0 ${edgeClipInset.toFixed(2)}px)` : undefined
+  const faceVisibility = opacity <= 0.002 ? 'hidden' : undefined
+  const sideFaceVisibility = sideFaceOpacity <= 0.002 ? 'hidden' : undefined
+
   const spineLabel = (
     <div
       className="flex h-full w-full items-center justify-between gap-2 overflow-hidden px-2.5 select-none"
@@ -172,6 +185,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
         color: textColor,
         fontSize: Math.max(9, Math.round(depth * 0.62)),
         letterSpacing: '-0.01em',
+        opacity: spineLabelOpacity,
       }}
     >
       <div className="flex min-w-0 items-center gap-1.5">
@@ -225,9 +239,6 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
     </div>
   )
 
-  const halfDepth = depth / 2
-  const halfSize = size / 2
-  const faceVisibility = opacity <= 0.002 ? 'hidden' : undefined
   const shadowRad = (shadowRotateZ * Math.PI) / 180
   const isPlayerShadow = shadowVariant === 'player'
   const shadowOffsetX = isPlayerShadow ? '0' : (24 * Math.sin(shadowRad)).toFixed(2)
@@ -495,105 +506,113 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
             }}
           />
 
-          {/* Left spine (visible for sleeves on the left of center) */}
-          <div
-            aria-hidden="true"
-            className="absolute top-0 left-1/2 overflow-hidden"
-            ref={spineARef}
-            style={{
-              width: depth,
-              height: size,
-              marginLeft: -halfDepth,
-              transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              backgroundImage: `linear-gradient(90deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-              filter: faceBlurFilter,
-              opacity,
-              visibility: faceVisibility,
-            }}
-          >
-            <div
-              style={{
-                width: size,
-                height: depth,
-                transform: `translateY(${size}px) rotate(-90deg)`,
-                transformOrigin: 'top left',
-              }}
-            >
-              {spineLabel}
-            </div>
-          </div>
+          {showSideFaces ? (
+            <>
+              {/* Left spine (visible for sleeves on the left of center) */}
+              <div
+                aria-hidden="true"
+                className="absolute top-0 left-1/2 overflow-hidden"
+                ref={spineARef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  backgroundImage: `linear-gradient(90deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+                  clipPath: verticalEdgeClip,
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                <div
+                  style={{
+                    width: size,
+                    height: depth,
+                    transform: `translateY(${size}px) rotate(-90deg)`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  {spineLabel}
+                </div>
+              </div>
 
-          {/* Right spine (visible for sleeves on the right of center) */}
-          <div
-            aria-hidden="true"
-            className="absolute top-0 left-1/2 overflow-hidden"
-            ref={spineBRef}
-            style={{
-              width: depth,
-              height: size,
-              marginLeft: -halfDepth,
-              transform: `translateX(${halfSize}px) rotateY(90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              backgroundImage: `linear-gradient(90deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-              filter: faceBlurFilter,
-              opacity,
-              visibility: faceVisibility,
-            }}
-          >
-            <div
-              style={{
-                width: size,
-                height: depth,
-                transform: `translateY(${size}px) rotate(-90deg)`,
-                transformOrigin: 'top left',
-              }}
-            >
-              {spineLabel}
-            </div>
-          </div>
+              {/* Right spine (visible for sleeves on the right of center) */}
+              <div
+                aria-hidden="true"
+                className="absolute top-0 left-1/2 overflow-hidden"
+                ref={spineBRef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${halfSize}px) rotateY(90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  backgroundImage: `linear-gradient(90deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+                  clipPath: verticalEdgeClip,
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                <div
+                  style={{
+                    width: size,
+                    height: depth,
+                    transform: `translateY(${size}px) rotate(-90deg)`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  {spineLabel}
+                </div>
+              </div>
 
-          {/* Top & bottom cardboard edges */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-0"
-            ref={edgeARef}
-            style={{
-              width: size,
-              height: depth,
-              marginTop: -halfDepth,
-              transform: `translateY(${-halfSize}px) rotateX(90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              filter: 'brightness(1.08)',
-              opacity,
-              visibility: faceVisibility,
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-0"
-            ref={edgeBRef}
-            style={{
-              width: size,
-              height: depth,
-              marginTop: -halfDepth,
-              transform: `translateY(${halfSize}px) rotateX(-90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              filter: 'brightness(0.68)',
-              opacity,
-              visibility: faceVisibility,
-            }}
-          />
+              {/* Top & bottom cardboard edges */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-0"
+                ref={edgeARef}
+                style={{
+                  width: size,
+                  height: depth,
+                  marginTop: -halfDepth,
+                  transform: `translateY(${-halfSize}px) rotateX(90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  clipPath: horizontalEdgeClip,
+                  filter: 'brightness(1.08)',
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-0"
+                ref={edgeBRef}
+                style={{
+                  width: size,
+                  height: depth,
+                  marginTop: -halfDepth,
+                  transform: `translateY(${halfSize}px) rotateX(-90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  clipPath: horizontalEdgeClip,
+                  filter: 'brightness(0.68)',
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              />
+            </>
+          ) : null}
         </>
       ) : (
         <>
@@ -614,87 +633,95 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
             }}
           />
 
-          {/* Top spine (visible for sleeves above center in portrait) */}
-          <div
-            aria-hidden="true"
-            className="absolute top-1/2 left-0 overflow-hidden"
-            ref={spineARef}
-            style={{
-              width: size,
-              height: depth,
-              marginTop: -halfDepth,
-              transform: `translateY(${-halfSize}px) rotateX(90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              backgroundImage: `linear-gradient(180deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
-              boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-              filter: faceBlurFilter,
-              opacity,
-              visibility: faceVisibility,
-            }}
-          >
-            {spineLabel}
-          </div>
+          {showSideFaces ? (
+            <>
+              {/* Top spine (visible for sleeves above center in portrait) */}
+              <div
+                aria-hidden="true"
+                className="absolute top-1/2 left-0 overflow-hidden"
+                ref={spineARef}
+                style={{
+                  width: size,
+                  height: depth,
+                  marginTop: -halfDepth,
+                  transform: `translateY(${-halfSize}px) rotateX(90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  backgroundImage: `linear-gradient(180deg, ${spineHighlight} 0%, transparent 24%, transparent 78%, ${spineShadow} 100%)`,
+                  boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+                  clipPath: horizontalEdgeClip,
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                {spineLabel}
+              </div>
 
-          {/* Bottom spine (visible for sleeves below center in portrait) */}
-          <div
-            aria-hidden="true"
-            className="absolute top-1/2 left-0 overflow-hidden"
-            ref={spineBRef}
-            style={{
-              width: size,
-              height: depth,
-              marginTop: -halfDepth,
-              transform: `translateY(${halfSize}px) rotateX(-90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              backgroundImage: `linear-gradient(180deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
-              boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
-              filter: faceBlurFilter,
-              opacity,
-              visibility: faceVisibility,
-            }}
-          >
-            {spineLabel}
-          </div>
+              {/* Bottom spine (visible for sleeves below center in portrait) */}
+              <div
+                aria-hidden="true"
+                className="absolute top-1/2 left-0 overflow-hidden"
+                ref={spineBRef}
+                style={{
+                  width: size,
+                  height: depth,
+                  marginTop: -halfDepth,
+                  transform: `translateY(${halfSize}px) rotateX(-90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  backgroundImage: `linear-gradient(180deg, ${spineShadow} 0%, transparent 22%, transparent 76%, ${spineHighlight} 100%)`,
+                  boxShadow: 'inset 1px 0 0 rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.12)',
+                  clipPath: horizontalEdgeClip,
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                {spineLabel}
+              </div>
 
-          {/* Left & right cardboard edges */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-1/2"
-            ref={edgeARef}
-            style={{
-              width: depth,
-              height: size,
-              marginLeft: -halfDepth,
-              transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              filter: 'brightness(0.88)',
-              opacity,
-              visibility: faceVisibility,
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-1/2"
-            ref={edgeBRef}
-            style={{
-              width: depth,
-              height: size,
-              marginLeft: -halfDepth,
-              transform: `translateX(${halfSize}px) rotateY(90deg)`,
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
-              backgroundColor: album.theme.dominant,
-              filter: 'brightness(0.75)',
-              opacity,
-              visibility: faceVisibility,
-            }}
-          />
+              {/* Left & right cardboard edges */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-1/2"
+                ref={edgeARef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${-halfSize}px) rotateY(-90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  clipPath: verticalEdgeClip,
+                  filter: 'brightness(0.88)',
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-1/2"
+                ref={edgeBRef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${halfSize}px) rotateY(90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backgroundColor: album.theme.dominant,
+                  clipPath: verticalEdgeClip,
+                  filter: 'brightness(0.75)',
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              />
+            </>
+          ) : null}
         </>
       )}
     </div>

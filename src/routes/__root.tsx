@@ -126,8 +126,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   syncClientCatalog(catalog)
 
   useEffect(() => {
-    registerPwaLaunchConsumer((href) => {
-      void router.navigate({ href })
+    registerPwaLaunchConsumer((href, options) => {
+      void router.navigate({ href, replace: options?.replace })
     })
   }, [router])
 

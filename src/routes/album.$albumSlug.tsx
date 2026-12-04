@@ -423,7 +423,7 @@ function AlbumDetailPage() {
         startPose: rectToDetailSleevePose({
           rect,
           viewport,
-          depth: metrics.sleeveDepth,
+          depth: 0,
           ...startAngles,
         }),
       })
@@ -495,7 +495,7 @@ function AlbumDetailPage() {
           startPose: rectToDetailSleevePose({
             rect,
             viewport,
-            depth: metrics.sleeveDepth,
+            depth: 0,
             ...startAngles,
           }),
         })
@@ -587,7 +587,7 @@ function AlbumDetailPage() {
         return rectToDetailSleevePose({
           rect,
           viewport,
-          depth: tr.startPose.depth,
+          depth: 0,
           ...targetAngles,
         })
       },
