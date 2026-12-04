@@ -1,11 +1,33 @@
 @import 'tailwindcss';
 
+@property --shelf-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e4e5e9;
+}
+
+@property --shelf-radial-start {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2f2f4;
+}
+
+@property --shelf-radial-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e4e5e9;
+}
+
 * {
   box-sizing: border-box;
 }
 
 :root {
   color-scheme: light dark;
+  transition:
+    --shelf-bg 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    --shelf-radial-start 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    --shelf-radial-mid 560ms cubic-bezier(0.22, 1, 0.36, 1);
 
   --shelf-bg-light: #e4e5e9;
   --shelf-bg-dark: #16171b;
@@ -243,7 +265,9 @@ html,
 body {
   min-height: 100%;
   background-color: var(--shelf-bg);
-  transition: background-color 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 560ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Prevent accidental document panning & scrollbar flash on single-screen routes without locking body layout */
@@ -264,6 +288,7 @@ html:has([data-single-screen='true']) body::-webkit-scrollbar {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root,
   html,
   body {
     transition: none;
