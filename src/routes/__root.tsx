@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
 import { PlayerDock } from '#/components/PlayerDock'
+import { PresenceBadge } from '#/components/PresenceBadge'
 import { ShareButton } from '#/components/ShareButton'
 import { SiteFooterControls } from '#/components/SiteFooterControls'
 import { SiteLogo } from '#/components/SiteLogo'
@@ -179,6 +180,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <CatalogProvider catalog={catalog}>
           {children}
           <SiteLogo />
+          <PresenceBadge />
           <ShareButton />
           <SiteFooterControls />
           <PlayerDock />

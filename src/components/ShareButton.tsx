@@ -4,6 +4,7 @@ import { type CSSProperties, useState } from 'react'
 import { encode as encodeQr } from 'uqr'
 
 import { Modal } from '#/components/Modal'
+import { openAboutModal } from '#/components/SiteFooterControls'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
@@ -120,25 +121,12 @@ function buildQrSvgPath(url: string): QrSvgData {
   return { size, path }
 }
 
-const shareTriggerIcon = (
+const moreTriggerIcon = (
   <span className="flex h-4 w-4 items-center justify-center">
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4 opacity-90"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      viewBox="0 0 24 24"
-    >
-      <path
-        d="M22 13.9979C21.9711 17.4119 21.7815 19.294 20.5404 20.5352C19.0755 22 16.7179 22 12.0026 22C7.28733 22 4.9297 22 3.46485 20.5352C2 19.0703 2 16.7127 2 11.9974C2 7.28212 2 4.92448 3.46485 3.45963C4.70599 2.21848 6.58807 2.02895 10.0021 2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M22 7H14C12.1824 7 11.0867 7.89202 10.6804 8.30029L10.4908 8.49082L10.3003 8.68042C9.89202 9.08671 9 10.1824 9 12V15M17 12L22 7L17 2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg aria-hidden="true" className="h-4 w-4 opacity-90" fill="currentColor" viewBox="0 0 24 24">
+      <circle cx="5" cy="12" r="1.75" />
+      <circle cx="12" cy="12" r="1.75" />
+      <circle cx="19" cy="12" r="1.75" />
     </svg>
   </span>
 )
@@ -208,6 +196,38 @@ const openAppIcon = (
   >
     <path d="M14 4h6m0 0v6m0-6L10 14" />
     <path d="M20 14v3.5A3.5 3.5 0 0 1 16.5 21h-9A3.5 3.5 0 0 1 4 17.5v-9A3.5 3.5 0 0 1 7.5 5H11" />
+  </svg>
+)
+
+const aboutIcon = (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+  >
+    <circle cx="12" cy="12" r="9.5" />
+    <circle cx="12" cy="8" fill="currentColor" r="1" stroke="none" />
+    <path d="M12 11.5v5" />
+  </svg>
+)
+
+const changelogIcon = (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+  >
+    <path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.5" />
+    <path d="M4 4v4.5h4.5" />
+    <path d="M12 8v4l2.5 1.5" />
   </svg>
 )
 
@@ -457,6 +477,27 @@ export function ShareButton() {
         ]
       : []),
     {
+      label: '关于',
+      icon: aboutIcon,
+      onSelect: () => {
+        swallowTrailingMenuClick()
+        window.requestAnimationFrame(() => {
+          openAboutModal('about')
+        })
+      },
+    },
+    {
+      label: '更新日志',
+      icon: changelogIcon,
+      onSelect: () => {
+        swallowTrailingMenuClick()
+        window.requestAnimationFrame(() => {
+          openAboutModal('changelog')
+        })
+      },
+    },
+    'separator',
+    {
       label: '反馈问题',
       icon: feedbackIcon,
       onSelect: () => {
@@ -589,7 +630,7 @@ export function ShareButton() {
         onPointerDown={(event) => event.stopPropagation()}
         style={{ '--lg-control-size': '32px' } as CSSProperties}
       >
-        <Menu align="end" aria-label="分享与更多" icon={shareTriggerIcon} items={items} />
+        <Menu align="end" aria-label="更多" icon={moreTriggerIcon} items={items} />
       </div>
 
       <Modal

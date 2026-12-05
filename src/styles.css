@@ -147,68 +147,6 @@
     --scrollbar-thumb-active: var(--scrollbar-thumb-active-dark);
   }
 
-  &[data-color-scheme='dark'] {
-    color-scheme: dark;
-    --shelf-bg: var(--shelf-bg-dark);
-    --shelf-radial-start: var(--shelf-radial-start-dark);
-    --shelf-radial-mid: var(--shelf-radial-mid-dark);
-    --shelf-radial-end: var(--shelf-radial-end-dark);
-    --text-primary: var(--text-primary-dark);
-    --logo-color: var(--logo-color-dark);
-    --logo-emboss: var(--logo-emboss-dark);
-    --glass-bg: var(--glass-bg-dark);
-    --glass-bg-solid: var(--glass-bg-solid-dark);
-    --glass-border: var(--glass-border-dark);
-    --glass-shadow: var(--glass-shadow-dark);
-    --glass-text: var(--glass-text-dark);
-    --glass-text-muted: var(--glass-text-muted-dark);
-    --glass-text-sep: var(--glass-text-sep-dark);
-    --dock-pill-bg: var(--dock-pill-bg-dark);
-    --dock-mid-bg: var(--dock-mid-bg-dark);
-    --dock-mid-ring: var(--dock-mid-ring-dark);
-    --modal-bg: var(--modal-bg-dark);
-    --modal-text: var(--modal-text-dark);
-    --modal-subtitle: var(--modal-subtitle-dark);
-    --modal-body: var(--modal-body-dark);
-    --modal-close: var(--modal-close-dark);
-    --modal-close-hover-bg: var(--modal-close-hover-bg-dark);
-    --modal-close-hover-text: var(--modal-close-hover-text-dark);
-    --modal-close-outline: var(--modal-close-outline-dark);
-    --scrollbar-thumb: var(--scrollbar-thumb-dark);
-    --scrollbar-thumb-active: var(--scrollbar-thumb-active-dark);
-  }
-
-  &[data-color-scheme='light'] {
-    color-scheme: light;
-    --shelf-bg: var(--shelf-bg-light);
-    --shelf-radial-start: var(--shelf-radial-start-light);
-    --shelf-radial-mid: var(--shelf-radial-mid-light);
-    --shelf-radial-end: var(--shelf-radial-end-light);
-    --text-primary: var(--text-primary-light);
-    --logo-color: var(--logo-color-light);
-    --logo-emboss: var(--logo-emboss-light);
-    --glass-bg: var(--glass-bg-light);
-    --glass-bg-solid: var(--glass-bg-solid-light);
-    --glass-border: var(--glass-border-light);
-    --glass-shadow: var(--glass-shadow-light);
-    --glass-text: var(--glass-text-light);
-    --glass-text-muted: var(--glass-text-muted-light);
-    --glass-text-sep: var(--glass-text-sep-light);
-    --dock-pill-bg: var(--dock-pill-bg-light);
-    --dock-mid-bg: var(--dock-mid-bg-light);
-    --dock-mid-ring: var(--dock-mid-ring-light);
-    --modal-bg: var(--modal-bg-light);
-    --modal-text: var(--modal-text-light);
-    --modal-subtitle: var(--modal-subtitle-light);
-    --modal-body: var(--modal-body-light);
-    --modal-close: var(--modal-close-light);
-    --modal-close-hover-bg: var(--modal-close-hover-bg-light);
-    --modal-close-hover-text: var(--modal-close-hover-text-light);
-    --modal-close-outline: var(--modal-close-outline-light);
-    --scrollbar-thumb: var(--scrollbar-thumb-light);
-    --scrollbar-thumb-active: var(--scrollbar-thumb-active-light);
-  }
-
   @supports (color: light-dark(white, black)) {
     --shelf-bg: light-dark(var(--shelf-bg-light), var(--shelf-bg-dark));
     --shelf-radial-start: light-dark(
@@ -845,6 +783,27 @@ dialog.app-modal::backdrop {
 @media (orientation: portrait) {
   [data-sonner-toaster].vinyl-toaster[data-y-position='top'] {
     top: calc(max(16px, env(safe-area-inset-top, 0px)) + 44px);
+  }
+}
+
+@keyframes presence-count-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.presence-count-enter {
+  animation: presence-count-enter 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presence-count-enter {
+    animation: none;
   }
 }
 

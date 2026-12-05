@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { type KeyboardEvent as ReactKeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 
 import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
@@ -7,7 +7,8 @@ import { CHANGELOG_ENTRIES } from '#/data/changelog'
 import { clearAudioCache, formatCacheBytes, useAudioCacheStats } from '#/lib/audioCache'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
-import { useColorScheme, type ColorSchemePreference } from '#/lib/colorScheme'
+import { useColorScheme } from '#/lib/colorScheme'
+import { getPresenceDisplay, usePresence } from '#/lib/presence'
 
 const CURRENT_YEAR = new Date().getFullYear()
 const ABOUT_TABS = [
@@ -17,18 +18,12 @@ const ABOUT_TABS = [
 
 type AboutTabId = (typeof ABOUT_TABS)[number]['id']
 
-function getColorSchemeLabel(
-  preference: ColorSchemePreference,
-  systemScheme: 'light' | 'dark'
-): string {
-  if (preference === 'system') {
-    const resolvedLabel = systemScheme === 'dark' ? '深色' : '浅色'
-    return `外观：跟随系统（当前${resolvedLabel}），点击切换为深色`
+const aboutModalListeners = new Set<(tab: AboutTabId) => void>()
+
+export function openAboutModal(tab: AboutTabId = 'about'): void {
+  for (const listener of aboutModalListeners) {
+    listener(tab)
   }
-  if (preference === 'dark') {
-    return '外观：深色，点击切换为浅色'
-  }
-  return '外观：浅色，点击切换为跟随系统'
 }
 
 export function SiteFooterControls() {
@@ -36,7 +31,23 @@ export function SiteFooterControls() {
   const siteTitle = `${catalog.artist.name} FM`
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
-  const { preference, systemScheme, resolvedScheme, cyclePreference } = useColorScheme()
+  const { totalPlaying } = usePresence()
+  const presence = getPresenceDisplay(totalPlaying, player.isPlaying)
+  const hasCount = presence.mode === 'count'
+  const [showCountInInfoButton, setShowCountInInfoButton] = useState(true)
+  const { resolvedScheme } = useColorScheme()
+
+  useEffect(() => {
+    if (!hasCount || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return
+    }
+    const timer = window.setInterval(() => {
+      setShowCountInInfoButton((prev) => !prev)
+    }, 3600)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [hasCount])
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<AboutTabId>('about')
   const [isClearingCache, setIsClearingCache] = useState(false)
@@ -44,6 +55,18 @@ export function SiteFooterControls() {
   const tabIdPrefix = useId()
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const cacheStats = useAudioCacheStats(isAboutModalOpen)
+
+  useEffect(() => {
+    const handleOpen = (tab: AboutTabId) => {
+      setActiveTab(tab)
+      setCacheClearedNotice(false)
+      setIsAboutModalOpen(true)
+    }
+    aboutModalListeners.add(handleOpen)
+    return () => {
+      aboutModalListeners.delete(handleOpen)
+    }
+  }, [])
 
   const isHome = pathname === '/'
   const isPlayer = pathname === '/player'
@@ -74,8 +97,6 @@ export function SiteFooterControls() {
           color: 'rgba(18, 18, 22, 0.92)',
           outlineColor: 'rgba(18, 18, 22, 0.92)',
         }
-
-  const colorSchemeLabel = getColorSchemeLabel(preference, systemScheme)
 
   const handleCloseAboutModal = () => {
     setIsAboutModalOpen(false)
@@ -117,28 +138,48 @@ export function SiteFooterControls() {
   }
 
   const aboutModalTabs = (
-    <div aria-label="关于与更新日志" className="modal-tablist" role="tablist">
-      {ABOUT_TABS.map((tab, index) => {
-        const isSelected = activeTab === tab.id
-        return (
-          <button
-            aria-selected={isSelected}
-            className="modal-tab focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--modal-close-outline)"
-            id={`${tabIdPrefix}-${tab.id}`}
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            onKeyDown={(event) => handleTabKeyDown(event, index)}
-            ref={(el) => {
-              tabRefs.current[index] = el
-            }}
-            role="tab"
-            tabIndex={isSelected ? 0 : -1}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        )
-      })}
+    <div className="space-y-4">
+      {presence.mode === 'count' ? (
+        <div className="flex items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--modal-text)_10%,transparent)] bg-[color-mix(in_srgb,var(--modal-text)_3.5%,transparent)] px-3.5 py-2.5 text-xs sm:text-sm">
+          <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span className="tabular-nums">
+            当前还有{' '}
+            <strong
+              className="presence-count-enter inline-block font-medium text-(--modal-text)"
+              key={presence.count}
+            >
+              {presence.count}
+            </strong>{' '}
+            人在收听
+          </span>
+        </div>
+      ) : null}
+      <div aria-label="关于与更新日志" className="modal-tablist" role="tablist">
+        {ABOUT_TABS.map((tab, index) => {
+          const isSelected = activeTab === tab.id
+          return (
+            <button
+              aria-selected={isSelected}
+              className="modal-tab focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--modal-close-outline)"
+              id={`${tabIdPrefix}-${tab.id}`}
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              ref={(el) => {
+                tabRefs.current[index] = el
+              }}
+              role="tab"
+              tabIndex={isSelected ? 0 : -1}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 
@@ -170,87 +211,69 @@ export function SiteFooterControls() {
       </button>
 
       {/* Bottom-left info glass button (mobile portrait) */}
-      <LiquidGlassButton
-        aria-label="关于、致谢与免责声明"
-        containerClassName="fixed bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] left-4 z-30 landscape:hidden"
-        icon={
-          <svg
-            aria-hidden="true"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="1.7"
-            viewBox="0 0 24 24"
-          >
-            <circle cx="12" cy="7.5" fill="currentColor" r="1.15" stroke="none" />
-            <path d="M12 11.5v5.5" />
-          </svg>
-        }
-        onClick={() => setIsAboutModalOpen(true)}
-        onPointerDown={(event) => event.stopPropagation()}
-        size="md"
-        theme={buttonTheme}
-        title="关于、致谢与免责声明"
-      />
-
-      {/* Bottom-right color-scheme cycle button (home & 404): system -> dark -> light */}
-      {usesShelfTheme ? (
+      <div className="fixed bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] left-4 z-30 landscape:hidden">
         <LiquidGlassButton
-          aria-label={colorSchemeLabel}
-          containerClassName="fixed right-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+9px)] z-30 landscape:right-[29px] landscape:bottom-5"
-          icon={
-            preference === 'system' ? (
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.6"
-                viewBox="0 0 24 24"
-              >
-                <rect height="13" rx="2" width="18" x="3" y="4" />
-                <path d="M8 20h8M12 17v3" />
-              </svg>
-            ) : preference === 'dark' ? (
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.6"
-                viewBox="0 0 24 24"
-              >
-                <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" />
-              </svg>
-            ) : (
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.6"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
-              </svg>
-            )
+          aria-label={
+            presence.mode === 'count'
+              ? `当前还有 ${presence.count} 人在收听，点击查看关于与致谢`
+              : '关于、致谢与免责声明'
           }
-          onClick={cyclePreference}
+          icon={
+            <span className="relative flex h-4 w-4 items-center justify-center">
+              <svg
+                aria-hidden="true"
+                className={`absolute inset-0 h-4 w-4 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  presence.mode === 'count' && showCountInInfoButton
+                    ? 'scale-75 opacity-0'
+                    : 'scale-100 opacity-100'
+                }`}
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.7"
+                viewBox="0 0 24 24"
+              >
+                <circle cx="12" cy="7.5" fill="currentColor" r="1.15" stroke="none" />
+                <path d="M12 11.5v5.5" />
+              </svg>
+              {presence.mode === 'count' ? (
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    showCountInInfoButton ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                  }`}
+                >
+                  <span
+                    className="presence-count-enter text-[11px] leading-none font-semibold tracking-tight tabular-nums"
+                    key={presence.count}
+                  >
+                    {presence.count > 99 ? '99+' : presence.count}
+                  </span>
+                </span>
+              ) : null}
+            </span>
+          }
+          onClick={() => setIsAboutModalOpen(true)}
           onPointerDown={(event) => event.stopPropagation()}
           size="md"
           theme={buttonTheme}
-          title={colorSchemeLabel}
+          title={
+            presence.mode === 'count'
+              ? `还有 ${presence.count} 人在听 · 关于与致谢`
+              : '关于、致谢与免责声明'
+          }
         />
-      ) : null}
+        {presence.mode === 'count' ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 right-0.5 flex h-1.5 w-1.5"
+          >
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-65" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          </span>
+        ) : null}
+      </div>
 
       <Modal
         headerExtra={aboutModalTabs}
