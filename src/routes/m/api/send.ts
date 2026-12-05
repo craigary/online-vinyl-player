@@ -17,7 +17,7 @@ export const Route = createFileRoute('/m/api/send')({
     handlers: {
       POST: async ({ request }) => {
         const websiteIdHeader = request.headers.get('x-umami-website-id')
-        if (websiteIdHeader && websiteIdHeader !== UMAMI_WEBSITE_ID) {
+        if (!UMAMI_WEBSITE_ID || (websiteIdHeader && websiteIdHeader !== UMAMI_WEBSITE_ID)) {
           return new Response(null, { status: 403 })
         }
 

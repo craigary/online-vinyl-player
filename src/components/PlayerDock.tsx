@@ -1,7 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Glass } from 'glisse'
+import { useEffect, useRef } from 'react'
 
-import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import {
   cancelAlbumTransition,
   triggerAlbumOpen,
@@ -22,6 +22,9 @@ import {
 import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
 import { useGyroPermission, useReducedMotion } from '#/lib/gyroPermission'
+import { showToast } from '#/lib/toast'
+
+const GYRO_PROMPT_TOAST_ID = 'gyro-permission-prompt'
 
 export function PlayerDock() {
   const { albumMap, albums } = useCatalog()
@@ -85,6 +88,23 @@ export function PlayerDock() {
             : 'inset 0 0 0 1px rgba(18, 18, 22, 0.07)',
         }
   const isViewingPlayingAlbum = Boolean(playingAlbum) && albumRouteMatch === playingAlbum?.slug
+  const hasPromptedGyroRef = useRef(false)
+
+  useEffect(() => {
+    if (!showGyroPrompt || hasPromptedGyroRef.current) {
+      return
+    }
+    hasPromptedGyroRef.current = true
+    showToast('可开启体感效果', {
+      id: GYRO_PROMPT_TOAST_ID,
+      action: {
+        label: '开启',
+        onClick: () => {
+          void requestGyroAccess()
+        },
+      },
+    })
+  }, [showGyroPrompt, requestGyroAccess])
 
   const handleGoHome = () => {
     if (isHome) {
@@ -146,20 +166,6 @@ export function PlayerDock() {
 
   return (
     <div className="pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 landscape:top-1/2 landscape:right-5 landscape:bottom-auto landscape:left-auto landscape:translate-x-0 landscape:-translate-y-1/2">
-      {/* Unified iOS 13+ Motion Permission Chip (shown above the dock on gyro-enabled views) */}
-      {showGyroPrompt ? (
-        <LiquidGlassButton
-          className="text-xs font-medium"
-          containerClassName="pointer-events-auto absolute bottom-full left-1/2 mb-2.5 -translate-x-1/2 landscape:right-0 landscape:left-auto landscape:translate-x-0"
-          onClick={() => void requestGyroAccess()}
-          onPointerDown={(event) => event.stopPropagation()}
-          size="sm"
-          theme={dockTheme}
-        >
-          开启体感效果
-        </LiquidGlassButton>
-      ) : null}
-
       <Glass
         aria-label="导航与播放控制"
         className="pointer-events-auto flex flex-row items-center gap-1.5 rounded-full p-1 transition-colors duration-300 landscape:flex-col"

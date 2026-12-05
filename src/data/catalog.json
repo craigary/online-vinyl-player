@@ -529,8 +529,9 @@
           "id": "wo-ai-nan-jing-1-03",
           "trackNumber": 3,
           "discNumber": 1,
-          "title": "结婚（老狼 万晓利 李志）",
+          "title": "结婚",
           "duration": 352.7,
+          "artist": ["老狼", "万晓利", "李志"],
           "audioKey": "2009 - 我爱南京/1-03 结婚（老狼 万晓利 李志）.m4a",
           "lyricsKey": "2009 - 我爱南京/1-03 结婚（老狼 万晓利 李志）.lrc"
         },
@@ -601,7 +602,8 @@
           "id": "wo-ai-nan-jing-2-11",
           "trackNumber": 11,
           "discNumber": 2,
-          "title": "听妈妈讲那过去的事情（汤臣 蔡文昊 李志）",
+          "title": "听妈妈讲那过去的事情",
+          "artist": ["汤臣", "蔡文昊", "李志"],
           "duration": 169.8,
           "audioKey": "2009 - 我爱南京/2-11 听妈妈讲那过去的事情（汤臣 蔡文昊 李志）.m4a",
           "lyricsKey": "2009 - 我爱南京/2-11 听妈妈讲那过去的事情（汤臣 蔡文昊 李志）.lrc"
@@ -716,7 +718,7 @@
           "duration": 240.8,
           "blockedRegions": ["CN"],
           "audioKey": "2010 - 二零零九年十月十六日事件 (1016)/1-05 广场.m4a",
-          "lyricsKey": null
+          "lyricsKey": "2010 - 二零零九年十月十六日事件 (1016)/1-05 广场.lrc"
         },
         {
           "id": "1016-1-06",
@@ -1531,7 +1533,7 @@
           "title": "姐姐",
           "duration": 409.2,
           "audioKey": "2013 - 108个关键词/2-09 姐姐.mp3",
-          "lyricsKey": null
+          "lyricsKey": "2013 - 108个关键词/2-09 姐姐.lrc"
         }
       ]
     },
