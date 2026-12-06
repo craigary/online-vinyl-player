@@ -30,8 +30,10 @@ import {
   startJacketFlip,
 } from '#/lib/albumTransition'
 import {
+  engageTouchBrake,
   getAudioPlayerSnapshot,
   playTrack,
+  releaseTouchBrake,
   retryCurrentTrack,
   seekTo,
   togglePlayPause,
@@ -66,6 +68,7 @@ import {
   useReducedMotion,
 } from '#/lib/gyroPermission'
 import { findActiveLyricIndex, useTrackLyrics } from '#/lib/lyrics'
+import { playNeedleDrop } from '#/lib/vinylAudioEngine'
 
 const SWIPE_ACTIVATE_PX = 12
 const SWIPE_FLICK_VELOCITY = 0.35
@@ -172,6 +175,7 @@ function NowPlayingPage() {
   )
   const [dragParkedOverride, setDragParkedOverride] = useState<boolean | null>(null)
   const [dragProgress, setDragProgress] = useState<number | null>(null)
+  const [isDiscBraked, setIsDiscBraked] = useState(false)
   const [slideOffsetX, setSlideOffsetX] = useState(0)
   const [previewStep, setPreviewStep] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
@@ -183,6 +187,17 @@ function NowPlayingPage() {
   const settleTimerRef = useRef<number | null>(null)
   const autoSlideTimerRef = useRef<number | null>(null)
   const exitTimerRef = useRef<number | null>(null)
+  const brakeRef = useRef<{
+    holdTimerId: number | null
+    active: boolean
+    pointerId: number | null
+    wasPlaying: boolean
+  }>({
+    holdTimerId: null,
+    active: false,
+    pointerId: null,
+    wasPlaying: false,
+  })
   const prevActiveTrackRef = useRef<{ albumSlug: string; trackId: string } | null>(null)
   const suppressAutoSlideKeyRef = useRef<string | null>(null)
   const stageRef = useRef<HTMLElement>(null)
@@ -544,14 +559,16 @@ function NowPlayingPage() {
     !isMountingDisc &&
     !isRouteEntering &&
     !isRouteExiting &&
-    isPlayingCurrent &&
+    (isPlayingCurrent || isDiscBraked) &&
     !isDeckSliding
   const isDiscEngaged =
     !isEmptyDeck &&
     !isMountingDisc &&
     !isRouteEntering &&
     !isRouteExiting &&
-    (dragParkedOverride !== null ? !dragParkedOverride : isPlayingCurrent && !isDeckSliding)
+    (dragParkedOverride !== null
+      ? !dragParkedOverride
+      : (isPlayingCurrent || isDiscBraked) && !isDeckSliding)
   const duration =
     player.albumSlug === activeAlbum?.slug && player.duration > 0
       ? player.duration
@@ -1118,13 +1135,17 @@ function NowPlayingPage() {
     if (!activeAlbum || !activeTrack) {
       return
     }
+    const wasPlayingCurrent = isPlayingCurrent
     if (player.albumSlug !== activeAlbum.slug) {
       playTrack(activeAlbum, activeTrack)
     }
     const targetDuration = duration > 0 ? duration : activeTrack.duration
     seekTo(nextProgress * targetDuration)
-    if (!isPlayingCurrent) {
+    if (!wasPlayingCurrent) {
       togglePlayPause(true)
+    } else {
+      // Physically dropping the tonearm onto a new groove while already playing
+      playNeedleDrop()
     }
   }
 
@@ -1133,6 +1154,19 @@ function NowPlayingPage() {
       togglePlayPause(false)
     }
   }
+
+  const clearBrakeHoldTimer = () => {
+    if (brakeRef.current.holdTimerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(brakeRef.current.holdTimerId)
+      brakeRef.current.holdTimerId = null
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      clearBrakeHoldTimer()
+    }
+  }, [])
 
   const handleStagePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 && event.pointerType === 'mouse') {
@@ -1152,7 +1186,9 @@ function NowPlayingPage() {
     if (trackMetaRect && trackMetaRect.height > 0 && event.clientY >= trackMetaRect.top) {
       return
     }
-    const stride = getSlideStride(event.currentTarget.clientWidth)
+    clearBrakeHoldTimer()
+    const stageEl = event.currentTarget
+    const stride = getSlideStride(stageEl.clientWidth)
     swipeRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -1166,9 +1202,42 @@ function NowPlayingPage() {
       offsetX: 0,
       suppressClick: false,
     }
+
+    // C1 gesture: if pointer starts on the center vinyl disc while playing, arm hold-to-brake timer
+    const targetEl = event.target && 'closest' in event.target ? (event.target as Element) : null
+    const discContainer = targetEl?.closest('[data-vinyl-disc="center"]')
+    if (discContainer && isPlayingCurrent) {
+      const pointerId = event.pointerId
+      brakeRef.current = {
+        holdTimerId: window.setTimeout(() => {
+          brakeRef.current.holdTimerId = null
+          if (swipeRef.current.pointerId !== pointerId || swipeRef.current.dragging) {
+            return
+          }
+          brakeRef.current.active = true
+          brakeRef.current.pointerId = pointerId
+          brakeRef.current.wasPlaying = isPlayingCurrent
+          setIsDiscBraked(true)
+          engageTouchBrake()
+          try {
+            stageEl.setPointerCapture(pointerId)
+          } catch {
+            // Ignore pointer capture errors
+          }
+        }, 140),
+        active: false,
+        pointerId,
+        wasPlaying: isPlayingCurrent,
+      }
+    }
   }
 
   const handleStagePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const brake = brakeRef.current
+    if (brake.active && brake.pointerId === event.pointerId) {
+      return
+    }
+
     const state = swipeRef.current
     if (state.pointerId !== event.pointerId) {
       return
@@ -1177,6 +1246,9 @@ function NowPlayingPage() {
     const rawDy = event.clientY - state.startY
 
     if (!state.dragging) {
+      if (Math.abs(rawDx) >= SWIPE_ACTIVATE_PX || Math.abs(rawDy) >= SWIPE_ACTIVATE_PX) {
+        clearBrakeHoldTimer()
+      }
       if (Math.abs(rawDx) < SWIPE_ACTIVATE_PX) {
         return
       }
@@ -1223,6 +1295,28 @@ function NowPlayingPage() {
   }
 
   const handleStagePointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    clearBrakeHoldTimer()
+    const brake = brakeRef.current
+    if (brake.active && brake.pointerId === event.pointerId) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+      const wasPlaying = brake.wasPlaying
+      brake.active = false
+      brake.pointerId = null
+
+      swipeRef.current.pointerId = null
+      swipeRef.current.dragging = false
+      swipeRef.current.suppressClick = true
+      window.setTimeout(() => {
+        swipeRef.current.suppressClick = false
+      }, 0)
+
+      setIsDiscBraked(false)
+      releaseTouchBrake(wasPlaying)
+      return
+    }
+
     const state = swipeRef.current
     if (state.pointerId !== event.pointerId) {
       return
@@ -1457,12 +1551,14 @@ function NowPlayingPage() {
                           className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                             isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
                           }`}
+                          data-vinyl-disc={isCenterSlot ? 'center' : undefined}
                         >
                           <VinylDisc
                             album={album}
                             artistName={catalog.artist.name}
                             className="h-full w-full"
                             coverUrl={slotCoverUrl}
+                            isBraked={isCenterSlot && isDiscBraked}
                             isPlaying={isCenterSlot && isTonearmEngaged}
                             labelStyle="cover"
                             onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
@@ -1527,6 +1623,7 @@ function NowPlayingPage() {
               <div className="pointer-events-none absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
+                  glowColor={activeAlbum?.theme.accent || activeAlbum?.theme.dominant}
                   isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
                   onDragProgressChange={isEmptyDeck ? undefined : setDragProgress}
@@ -1605,12 +1702,14 @@ function NowPlayingPage() {
                       className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
                       }`}
+                      data-vinyl-disc={isCenterSlot ? 'center' : undefined}
                     >
                       <VinylDisc
                         album={album}
                         artistName={catalog.artist.name}
                         className="h-full w-full"
                         coverUrl={slotCoverUrl}
+                        isBraked={isCenterSlot && isDiscBraked}
                         isPlaying={isCenterSlot && isTonearmEngaged}
                         labelStyle="cover"
                         onTogglePlay={isCenterSlot ? handleTogglePlay : undefined}
@@ -1634,6 +1733,7 @@ function NowPlayingPage() {
               <div className="pointer-events-none absolute top-[-4%] right-[-14%] h-[96%] w-[34%]">
                 <VinylTonearm
                   className="h-full w-full"
+                  glowColor={activeAlbum?.theme.accent || activeAlbum?.theme.dominant}
                   isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
                   onDragProgressChange={isEmptyDeck ? undefined : setDragProgress}
@@ -1684,7 +1784,9 @@ function NowPlayingPage() {
             </div>
           )}
           {/* Fixed-height single-line status / scrub time / lyrics slot so title never shifts vertically */}
-          {dragParkedOverride === true ? (
+          {isDiscBraked ? (
+            <SingleLineLyric color={mutedColor} lineKey="disc-brake" text="按住制动 · 松手继续" />
+          ) : dragParkedOverride === true ? (
             <SingleLineLyric color={mutedColor} lineKey="scrub-park" text="松手暂停" />
           ) : dragProgress !== null && duration > 0 ? (
             <SingleLineLyric

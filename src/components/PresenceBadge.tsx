@@ -11,7 +11,7 @@ export function PresenceBadge() {
   const trackKey =
     player.albumSlug && player.trackId ? `${player.albumSlug}/${player.trackId}` : null
   usePresenceConnection(player.isPlaying, trackKey)
-  const { totalPlaying } = usePresence()
+  const { otherPlaying } = usePresence()
 
   const isHome = pathname === '/'
   const isPlayer = pathname === '/player'
@@ -27,7 +27,7 @@ export function PresenceBadge() {
       : true
     : Boolean(viewedAlbum?.theme.isDark)
 
-  const presence = getPresenceDisplay(totalPlaying, player.isPlaying)
+  const presence = getPresenceDisplay(otherPlaying)
   if (presence.mode === 'none') {
     return null
   }

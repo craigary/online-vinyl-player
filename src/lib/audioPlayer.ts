@@ -29,6 +29,14 @@ import {
   type LyricLine,
 } from '#/lib/lyrics'
 import { showToast } from '#/lib/toast'
+import {
+  cancelSpinRamp,
+  connectAudioElement,
+  playNeedleDrop,
+  playNeedleLift,
+  rampSpinDownAndPause,
+  rampSpinUp,
+} from '#/lib/vinylAudioEngine'
 
 export interface AudioPlayerState {
   albumSlug: string | null
@@ -79,6 +87,9 @@ let activeBlobUrl: string | null = null
 let cacheScheduleTimerId: number | null = null
 let cacheAbortController: AbortController | null = null
 let cacheCandidate: { trackId: string; version: number; audioUrl: string } | null = null
+let nextPreloadTrackKey: string | null = null
+let nextPreloadAbortController: AbortController | null = null
+let isSpinningDownToPause = false
 let pendingSeekTime: number | null = null
 let playRequestId = 0
 let isSwitchingSource = false
@@ -90,6 +101,7 @@ let activeLyricsTrackId: string | null = null
 let activeLyrics: Array<LyricLine> | null = null
 let lyricTimerId: number | null = null
 let lastMediaSessionSignature: string | null = null
+let lastMediaSessionPositionSyncAt = 0
 const listeners = new Set<() => void>()
 const metaListeners = new Set<() => void>()
 
@@ -180,6 +192,68 @@ function flushTrackCacheNow(): void {
       cacheAbortController = null
     }
   })
+}
+
+function cancelNextTrackPreload(): void {
+  if (nextPreloadAbortController) {
+    nextPreloadAbortController.abort()
+    nextPreloadAbortController = null
+  }
+  nextPreloadTrackKey = null
+}
+
+function maybePreloadNextTrack(currentTime: number, duration: number): void {
+  if (
+    typeof window === 'undefined' ||
+    !state.isPlaying ||
+    !Number.isFinite(duration) ||
+    duration <= 0 ||
+    duration - currentTime > 15
+  ) {
+    return
+  }
+  const active = getActiveTrackContext()
+  if (!active) {
+    return
+  }
+  const nextContext = getAdjacentTrackContext(active.album, active.track.id, 1)
+  if (!nextContext || nextContext.track.id === active.track.id) {
+    return
+  }
+  const nextTrack = nextContext.track
+  const nextVersion = getTrackAudioVersion(nextTrack)
+  const nextKey = `${nextTrack.id}:${nextVersion}`
+  if (nextPreloadTrackKey === nextKey || hasCachedTrackAudio(nextTrack.id, nextVersion)) {
+    return
+  }
+  const nextAudioUrl = getTrackAudioUrl(nextTrack)
+  if (!nextAudioUrl) {
+    return
+  }
+
+  cancelNextTrackPreload()
+  nextPreloadTrackKey = nextKey
+  const controller = new AbortController()
+  nextPreloadAbortController = controller
+
+  void (nextTrack.lyricsKey ? loadTrackLyrics(nextTrack.id) : Promise.resolve(null))
+    .then((lyrics) => {
+      if (controller.signal.aborted) {
+        return
+      }
+      return cacheTrackAudio({
+        audioUrl: nextAudioUrl,
+        lyrics: lyrics ?? null,
+        signal: controller.signal,
+        trackId: nextTrack.id,
+        version: nextVersion,
+      })
+    })
+    .finally(() => {
+      if (nextPreloadAbortController === controller) {
+        nextPreloadAbortController = null
+      }
+    })
 }
 
 function scheduleTrackCaching(track: Track, audioUrl: string): void {
@@ -355,17 +429,25 @@ function getAudioElement(): HTMLAudioElement | null {
   }
   if (!audioEl) {
     audioEl = new Audio()
+    audioEl.crossOrigin = 'anonymous'
     audioEl.preload = 'metadata'
     audioEl.addEventListener('timeupdate', () => {
       if (!audioEl || !isLoadedAudioCurrent() || pendingSeekTime !== null) {
         return
       }
+      const nextDuration = Number.isFinite(audioEl.duration) ? audioEl.duration : state.duration
       setState({
         currentTime: audioEl.currentTime,
-        duration: Number.isFinite(audioEl.duration) ? audioEl.duration : state.duration,
+        duration: nextDuration,
       })
       persistPlayback()
       syncMediaSessionMetadata()
+      const nowMs = Date.now()
+      if (nowMs - lastMediaSessionPositionSyncAt >= 1000) {
+        lastMediaSessionPositionSyncAt = nowMs
+        syncMediaSessionPositionState()
+      }
+      maybePreloadNextTrack(audioEl.currentTime, nextDuration)
     })
     audioEl.addEventListener('loadedmetadata', () => {
       if (!audioEl || !isLoadedAudioCurrent()) {
@@ -404,7 +486,7 @@ function getAudioElement(): HTMLAudioElement | null {
       syncMediaSessionPositionState()
     })
     audioEl.addEventListener('playing', () => {
-      if (!isLoadedAudioCurrent()) {
+      if (!isLoadedAudioCurrent() || isSpinningDownToPause) {
         return
       }
       setState({ isPlaying: true, isLoading: false, error: null })
@@ -622,6 +704,7 @@ function syncMediaSessionMetadata(force = false): void {
           album: album.title,
           artwork: coverUrl ? [{ src: coverUrl, sizes: artworkSize, type: 'image/jpeg' }] : [],
         })
+        syncMediaSessionPositionState()
       } catch {
         // Ignore unsupported MediaSession metadata errors
       }
@@ -853,6 +936,7 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
   }
   bindPersistenceLifecycle()
   const shouldPlay = options?.autoPlay ?? true
+  const wasPlaying = state.isPlaying
   const audioUrl = getTrackAudioUrl(track)
   const isSameTrack = state.albumSlug === album.slug && state.trackId === track.id
   const nextTime = isSameTrack ? state.currentTime : 0
@@ -860,6 +944,11 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
   // Graceful preview mode when VITE_MEDIA_BASE_URL is not configured locally
   if (!audioUrl) {
     pendingSeekTime = null
+    if (shouldPlay && !wasPlaying) {
+      playNeedleDrop()
+    } else if (!shouldPlay && wasPlaying) {
+      playNeedleLift()
+    }
     setState({
       albumSlug: album.slug,
       trackId: track.id,
@@ -886,7 +975,10 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
   if (!shouldPlay) {
     playRequestId += 1
     cancelScheduledCaching()
+    cancelNextTrackPreload()
+    isSpinningDownToPause = false
     if (audioEl) {
+      cancelSpinRamp(audioEl)
       isSwitchingSource = true
       audioEl.pause()
       isSwitchingSource = false
@@ -917,6 +1009,17 @@ export function playTrack(album: Album, track: Track, options?: PlayTrackOptions
   const el = getAudioElement()
   if (!el) {
     return
+  }
+
+  isSpinningDownToPause = false
+  connectAudioElement(el)
+  if (!wasPlaying) {
+    // Only trigger needle drop + spin-up when transitioning from paused/idle to playing
+    playNeedleDrop()
+    rampSpinUp(el)
+  } else {
+    // Track-to-track skip while already playing: crisp transition without needle drop
+    cancelSpinRamp(el)
   }
 
   const trackCacheKey = `${track.id}:${getTrackAudioVersion(track)}`
@@ -958,6 +1061,11 @@ export function togglePlayPause(forcePlay?: boolean): void {
 
   const audioUrl = getTrackAudioUrl(track)
   if (!audioUrl) {
+    if (targetPlay && !state.isPlaying) {
+      playNeedleDrop()
+    } else if (!targetPlay && state.isPlaying) {
+      playNeedleLift()
+    }
     setState({ isPlaying: targetPlay })
     persistPlayback(true)
     if (targetPlay) {
@@ -983,6 +1091,13 @@ export function togglePlayPause(forcePlay?: boolean): void {
     const isAlreadyLoaded =
       !isRetry && loadedTrackCacheKey === trackCacheKey && loadedAudioUrl !== null
 
+    isSpinningDownToPause = false
+    connectAudioElement(el)
+    if (!state.isPlaying) {
+      playNeedleDrop()
+      rampSpinUp(el)
+    }
+
     setState({
       isPlaying: true,
       isLoading: !isAlreadyLoaded || el.readyState < 2,
@@ -1003,7 +1118,11 @@ export function togglePlayPause(forcePlay?: boolean): void {
   } else {
     playRequestId += 1
     cancelScheduledCaching()
-    el.pause()
+    playNeedleLift()
+    isSpinningDownToPause = true
+    rampSpinDownAndPause(el, () => {
+      isSpinningDownToPause = false
+    })
     setState({ isPlaying: false })
     persistPlayback(true)
     clearLyricSyncTimer()
@@ -1136,5 +1255,61 @@ export function seekTo(seconds: number, options?: SeekToOptions): void {
     persistPlayback(true)
     syncMediaSessionMetadata()
   }
+  syncMediaSessionPositionState()
+}
+
+export function engageTouchBrake(): void {
+  if (!state.isPlaying) {
+    return
+  }
+  if (audioEl && !audioEl.paused) {
+    isSpinningDownToPause = true
+    rampSpinDownAndPause(audioEl, () => {
+      isSpinningDownToPause = false
+    })
+  } else {
+    stopMockClock()
+  }
+  setState({ isPlaying: false })
+  clearLyricSyncTimer()
+  syncMediaSessionMetadata()
+  syncMediaSessionPositionState()
+}
+
+export function releaseTouchBrake(resumePlay: boolean): void {
+  if (!resumePlay) {
+    return
+  }
+  const active = getActiveTrackContext()
+  if (!active) {
+    return
+  }
+  const audioUrl = getTrackAudioUrl(active.track)
+  if (!audioUrl) {
+    setState({ isPlaying: true })
+    prepareTrackLyrics(active.album, active.track)
+    startMockClock()
+    syncMediaSessionMetadata()
+    syncMediaSessionPositionState()
+    return
+  }
+  const el = getAudioElement()
+  if (!el) {
+    return
+  }
+  isSpinningDownToPause = false
+  connectAudioElement(el)
+  rampSpinUp(el)
+  setState({ isPlaying: true, error: null })
+  prepareTrackLyrics(active.album, active.track)
+  startElementPlayback({
+    album: active.album,
+    audioUrl,
+    el,
+    isRetry: false,
+    nextTime: state.currentTime,
+    track: active.track,
+  })
+  syncMediaSessionMetadata()
   syncMediaSessionPositionState()
 }

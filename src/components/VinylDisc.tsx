@@ -1,6 +1,8 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 import type { Album, Track } from '#/lib/catalog'
+
+const TARGET_SPIN_DEG_PER_SEC = 20 // 18s per revolution (360 / 18), calm visual rotation
 
 export interface VinylDiscProps {
   album: Album
@@ -8,6 +10,8 @@ export interface VinylDiscProps {
   track: Track | null
   coverUrl: string | null
   isPlaying: boolean
+  /** When true (C1 touch-brake), platter damps rapidly to 0 velocity under the finger. */
+  isBraked?: boolean
   /** 'cover' for circular album cover label, 'paper' for classic printed label fallback. */
   labelStyle: 'paper' | 'cover'
   onTogglePlay?: () => void
@@ -20,10 +24,80 @@ export const VinylDisc = memo(function VinylDisc({
   track,
   coverUrl,
   isPlaying,
+  isBraked = false,
   labelStyle,
   onTogglePlay,
   className = '',
 }: VinylDiscProps) {
+  const spinLayerRef = useRef<HTMLDivElement | null>(null)
+  const physicsRef = useRef({
+    angleDeg: 0,
+    velocity: 0,
+    lastTime: 0,
+    rafId: 0,
+    isPlaying,
+    isBraked,
+  })
+
+  physicsRef.current.isPlaying = isPlaying
+  physicsRef.current.isBraked = isBraked
+
+  useEffect(() => {
+    const el = spinLayerRef.current
+    if (!el || typeof window === 'undefined') {
+      return
+    }
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) {
+      el.style.transform = `rotate(${physicsRef.current.angleDeg.toFixed(2)}deg)`
+      return
+    }
+
+    const state = physicsRef.current
+    const step = (now: number) => {
+      const dt = state.lastTime > 0 ? Math.min(0.05, (now - state.lastTime) / 1000) : 0.016
+      state.lastTime = now
+
+      const targetVelocity = state.isPlaying && !state.isBraked ? TARGET_SPIN_DEG_PER_SEC : 0
+      const dampingRate = state.isBraked ? 18 : state.isPlaying ? 2.1 : 2.6
+      const blend = 1 - Math.exp(-dt * dampingRate)
+      state.velocity += (targetVelocity - state.velocity) * blend
+
+      if (Math.abs(state.velocity - targetVelocity) < 0.08) {
+        state.velocity = targetVelocity
+      }
+
+      state.angleDeg = (state.angleDeg + state.velocity * dt) % 360
+      el.style.transform = `rotate(${state.angleDeg.toFixed(2)}deg)`
+
+      if (state.velocity > 0.01 || targetVelocity > 0) {
+        state.rafId = window.requestAnimationFrame(step)
+      } else {
+        state.rafId = 0
+        state.lastTime = 0
+      }
+    }
+
+    if ((isPlaying && !isBraked) || state.velocity > 0.01) {
+      if (state.rafId === 0) {
+        state.lastTime = performance.now()
+        state.rafId = window.requestAnimationFrame(step)
+      }
+    } else {
+      el.style.transform = `rotate(${state.angleDeg.toFixed(2)}deg)`
+    }
+  }, [isPlaying, isBraked])
+
+  useEffect(() => {
+    const state = physicsRef.current
+    return () => {
+      if (state.rafId !== 0 && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(state.rafId)
+        state.rafId = 0
+      }
+    }
+  }, [])
+
   const discColor = album.vinyl.discColor || '#141414'
   const labelBg = album.theme.accent || album.theme.dominant
   const labelText = album.theme.isDark ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.92)'
@@ -33,9 +107,9 @@ export const VinylDisc = memo(function VinylDisc({
     <>
       {/* Spinning vinyl grooves + rotating groove sheen + center label */}
       <div
-        className="vinyl-spin-layer relative h-full w-full overflow-hidden rounded-full"
+        className="relative h-full w-full overflow-hidden rounded-full will-change-transform"
+        ref={spinLayerRef}
         style={{
-          animationPlayState: isPlaying ? 'running' : 'paused',
           backgroundColor: discColor,
           backgroundImage: `
             radial-gradient(circle at center, transparent 32%, rgba(255, 255, 255, 0.04) 32.5%, transparent 33.2%),

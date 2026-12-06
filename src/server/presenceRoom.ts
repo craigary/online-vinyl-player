@@ -8,6 +8,7 @@ interface ListenerState {
 export interface PresenceServerMessage {
   type: 'presence'
   totalPlaying: number
+  otherPlaying: number
   sameTrackCount: number
   trackKey: string | null
 }
@@ -79,6 +80,7 @@ export class PresenceRoom extends DurableObject<Cloudflare.Env> {
     this.sendToSocket(server, {
       type: 'presence',
       totalPlaying,
+      otherPlaying: totalPlaying,
       sameTrackCount: 0,
       trackKey: null,
     })
@@ -135,11 +137,15 @@ export class PresenceRoom extends DurableObject<Cloudflare.Env> {
     const { totalPlaying, trackCounts, sockets } = this.collectCounts(exclude)
 
     for (const { ws, state } of sockets) {
+      const otherPlaying = Math.max(0, totalPlaying - (state.isPlaying ? 1 : 0))
       const sameTrackCount =
-        state.isPlaying && state.trackKey ? (trackCounts.get(state.trackKey) ?? 0) : 0
+        state.isPlaying && state.trackKey
+          ? Math.max(0, (trackCounts.get(state.trackKey) ?? 0) - 1)
+          : 0
       this.sendToSocket(ws, {
         type: 'presence',
         totalPlaying,
+        otherPlaying,
         sameTrackCount,
         trackKey: state.trackKey,
       })

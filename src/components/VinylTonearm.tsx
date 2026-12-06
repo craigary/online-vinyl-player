@@ -23,6 +23,8 @@ export interface VinylTonearmProps {
   onDragZoneChange?: (isParkedWhileDragging: boolean | null) => void
   /** Reports live normalized progress [0, 1] while dragging across grooves, or null when not scrubbing. */
   onDragProgressChange?: (progress: number | null) => void
+  /** Optional accent color (e.g. album.theme.accent) for the stylus target light. */
+  glowColor?: string
   className?: string
 }
 
@@ -119,12 +121,15 @@ export const VinylTonearm = memo(function VinylTonearm({
   onPark,
   onDragZoneChange,
   onDragProgressChange,
+  glowColor = '#ffd996',
   className = '',
 }: VinylTonearmProps) {
   const rodGradientId = useId()
   const gimbalGradientId = useId()
   const gimbalClipId = useId()
   const gimbalInnerShadowId = useId()
+  const stylusGlowGradientId = useId()
+  const stylusGlowRef = useRef<SVGCircleElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const retractTimerRef = useRef<number | null>(null)
   const dragRef = useRef<{
@@ -183,6 +188,41 @@ export const VinylTonearm = memo(function VinylTonearm({
     const rawDeg = (Math.atan2(-dx, dy) * 180) / Math.PI
     return clamp(rawDeg, REST_ANGLE_DEG, GROOVE_END_DEG + 2)
   }
+
+  const showStylusLight =
+    !isEmptyPlatter && (dragAngle !== null ? dragAngle >= PARK_THRESHOLD_DEG : isEngaged)
+
+  useEffect(() => {
+    const glowEl = stylusGlowRef.current
+    if (!glowEl || typeof window === 'undefined') {
+      return
+    }
+    if (!showStylusLight) {
+      glowEl.style.opacity = '0'
+      glowEl.style.transform = 'scale(0.85)'
+      return
+    }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      glowEl.style.opacity = '0.62'
+      glowEl.style.transform = 'scale(1)'
+      return
+    }
+
+    let rafId = 0
+    const updateGlow = (now: number) => {
+      const t = now * 0.001
+      const breath = 0.5 + 0.5 * Math.sin(t * 1.9) * Math.cos(t * 0.85)
+      const opacity = 0.52 + breath * 0.22
+      const scale = 0.96 + breath * 0.08
+      glowEl.style.opacity = opacity.toFixed(3)
+      glowEl.style.transform = `scale(${scale.toFixed(3)})`
+      rafId = window.requestAnimationFrame(updateGlow)
+    }
+    rafId = window.requestAnimationFrame(updateGlow)
+    return () => {
+      window.cancelAnimationFrame(rafId)
+    }
+  }, [showStylusLight])
 
   const handlePointerDown = (event: ReactPointerEvent<SVGGElement>) => {
     if (event.button !== 0 && event.pointerType === 'mouse') {
@@ -305,6 +345,30 @@ export const VinylTonearm = memo(function VinylTonearm({
           >
             <feGaussianBlur stdDeviation="2.4" />
           </filter>
+          <radialGradient cx="50%" cy="50%" id={stylusGlowGradientId} r="50%">
+            <stop
+              offset="0%"
+              style={{
+                stopColor: `color-mix(in srgb, ${glowColor} 35%, #fff6e0)`,
+                stopOpacity: 0.72,
+              }}
+            />
+            <stop
+              offset="34%"
+              style={{
+                stopColor: `color-mix(in srgb, ${glowColor} 58%, #ffe8c2)`,
+                stopOpacity: 0.32,
+              }}
+            />
+            <stop
+              offset="70%"
+              style={{
+                stopColor: `color-mix(in srgb, ${glowColor} 72%, #ffd79e)`,
+                stopOpacity: 0.08,
+              }}
+            />
+            <stop offset="100%" style={{ stopColor: glowColor, stopOpacity: 0 }} />
+          </radialGradient>
         </defs>
 
         {/* Rotating tonearm assembly anchored at pivot (88, 38) */}
@@ -385,8 +449,22 @@ export const VinylTonearm = memo(function VinylTonearm({
             <rect fill="#111316" height="36" rx="4" width="18" x="-9" y="8" />
             {/* Finger lift lever */}
             <rect fill="#23262c" height="3.5" rx="1.75" width="16" x="7" y="24" />
+            {/* Stylus target light (dim album-tinted pinpoint glow beneath stylus tip when engaged) */}
+            <circle
+              cx="0"
+              cy="40"
+              fill={`url(#${stylusGlowGradientId})`}
+              r="24"
+              ref={stylusGlowRef}
+              style={{
+                mixBlendMode: 'screen',
+                opacity: 0,
+                transformOrigin: '0px 40px',
+                transition: 'opacity 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
             {/* Stylus tip indicator */}
-            <circle cx="0" cy="40" fill="#d9dde4" r="1.8" />
+            <circle cx="0" cy="40" fill={showStylusLight ? '#eceff4' : '#d9dde4'} r="1.8" />
           </g>
         </g>
       </svg>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 export interface PresenceState {
-  totalPlaying: number
+  otherPlaying: number
   sameTrackCount: number
 }
 
@@ -13,12 +13,12 @@ interface ClientPresencePayload {
 
 interface ServerPresencePayload {
   type: 'presence'
-  totalPlaying: number
+  otherPlaying: number
   sameTrackCount?: number
 }
 
 const DEFAULT_PRESENCE: PresenceState = {
-  totalPlaying: 0,
+  otherPlaying: 0,
   sameTrackCount: 0,
 }
 
@@ -50,7 +50,7 @@ function getSnapshot(): PresenceState {
 
 function setPresenceState(next: PresenceState): void {
   if (
-    presenceState.totalPlaying === next.totalPlaying &&
+    presenceState.otherPlaying === next.otherPlaying &&
     presenceState.sameTrackCount === next.sameTrackCount
   ) {
     return
@@ -59,9 +59,9 @@ function setPresenceState(next: PresenceState): void {
   emitChange()
 }
 
-export function setSimulatedPresence(totalPlaying: number): void {
+export function setSimulatedPresence(otherPlaying: number): void {
   setPresenceState({
-    totalPlaying: Math.max(0, totalPlaying),
+    otherPlaying: Math.max(0, otherPlaying),
     sameTrackCount: 0,
   })
 }
@@ -74,26 +74,16 @@ export type PresenceDisplay = { mode: 'none' } | { mode: 'count'; count: number 
 
 /**
  * Presence visibility rules:
- * - Compute the number of *other* listeners besides the current user:
- *   `otherCount = Math.max(0, totalPlaying - (isSelfPlaying ? 1 : 0))`
- * - Show whenever `otherCount >= 1`:
- *   - If you + 1 other person are listening (totalPlaying = 2, isSelfPlaying = true), shows 1 ("还有 1 人在听").
- *   - If you are idle and 1 other person is listening (totalPlaying = 1, isSelfPlaying = false), shows 1.
- *   - If only you are playing (totalPlaying = 1, isSelfPlaying = true), shows nothing (0).
+ * - The server computes `otherPlaying` per socket (excluding that socket's own playing state)
+ *   so local play/pause transitions never briefly count the current user as another listener.
+ * - Show whenever `otherPlaying >= 1`.
  */
-export function getPresenceDisplay(totalPlaying: number, isSelfPlaying: boolean): PresenceDisplay {
-  const otherCount = getVisibleListenerCount(totalPlaying, isSelfPlaying)
+export function getPresenceDisplay(otherPlaying: number): PresenceDisplay {
+  const otherCount = Math.max(0, Math.floor(otherPlaying))
   if (otherCount >= 1) {
     return { mode: 'count', count: otherCount }
   }
   return { mode: 'none' }
-}
-
-/**
- * Number of other listeners currently playing (>= 1 to display, else 0).
- */
-export function getVisibleListenerCount(totalPlaying: number, isSelfPlaying: boolean): number {
-  return Math.max(0, totalPlaying - (isSelfPlaying ? 1 : 0))
 }
 
 function getPresenceWebSocketUrl(): string {
@@ -106,13 +96,27 @@ function parseServerMessage(raw: unknown): ServerPresencePayload | null {
     return null
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<ServerPresencePayload>
-    if (parsed.type !== 'presence' || typeof parsed.totalPlaying !== 'number') {
+    const parsed = JSON.parse(raw) as {
+      type?: unknown
+      otherPlaying?: unknown
+      totalPlaying?: unknown
+      sameTrackCount?: unknown
+    }
+    if (parsed.type !== 'presence') {
+      return null
+    }
+    const rawOtherPlaying =
+      typeof parsed.otherPlaying === 'number'
+        ? parsed.otherPlaying
+        : typeof parsed.totalPlaying === 'number'
+          ? parsed.totalPlaying
+          : null
+    if (rawOtherPlaying === null) {
       return null
     }
     return {
       type: 'presence',
-      totalPlaying: Math.max(0, Math.floor(parsed.totalPlaying)),
+      otherPlaying: Math.max(0, Math.floor(rawOtherPlaying)),
       sameTrackCount:
         typeof parsed.sameTrackCount === 'number'
           ? Math.max(0, Math.floor(parsed.sameTrackCount))
@@ -277,7 +281,7 @@ export function usePresenceConnection(isPlaying: boolean, trackKey: string | nul
           return
         }
         setPresenceState({
-          totalPlaying: message.totalPlaying,
+          otherPlaying: message.otherPlaying,
           sameTrackCount: message.sameTrackCount ?? 0,
         })
       }
