@@ -2,12 +2,15 @@ import { useRouterState } from '@tanstack/react-router'
 
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
-import { getPresenceDisplay, usePresence } from '#/lib/presence'
+import { getPresenceDisplay, usePresence, usePresenceConnection } from '#/lib/presence'
 
 export function PresenceBadge() {
   const { albumMap } = useCatalog()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const player = useAudioPlayerMeta()
+  const trackKey =
+    player.albumSlug && player.trackId ? `${player.albumSlug}/${player.trackId}` : null
+  usePresenceConnection(player.isPlaying, trackKey)
   const { totalPlaying } = usePresence()
 
   const isHome = pathname === '/'

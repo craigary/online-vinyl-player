@@ -1,12 +1,33 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 export interface PresenceState {
   totalPlaying: number
+  sameTrackCount: number
 }
 
-let presenceState: PresenceState = {
-  totalPlaying: 0,
+interface ClientPresencePayload {
+  type: 'state'
+  isPlaying: boolean
+  trackKey: string | null
 }
+
+interface ServerPresencePayload {
+  type: 'presence'
+  totalPlaying: number
+  sameTrackCount?: number
+}
+
+const DEFAULT_PRESENCE: PresenceState = {
+  totalPlaying: 0,
+  sameTrackCount: 0,
+}
+
+const BACKGROUND_IDLE_DISCONNECT_MS = 5000
+const STATE_SEND_DEBOUNCE_MS = 300
+const PING_INTERVAL_MS = 50_000
+const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000] as const
+
+let presenceState: PresenceState = DEFAULT_PRESENCE
 
 const listeners = new Set<() => void>()
 
@@ -27,11 +48,22 @@ function getSnapshot(): PresenceState {
   return presenceState
 }
 
-export function setSimulatedPresence(totalPlaying: number): void {
-  presenceState = {
-    totalPlaying: Math.max(0, totalPlaying),
+function setPresenceState(next: PresenceState): void {
+  if (
+    presenceState.totalPlaying === next.totalPlaying &&
+    presenceState.sameTrackCount === next.sameTrackCount
+  ) {
+    return
   }
+  presenceState = next
   emitChange()
+}
+
+export function setSimulatedPresence(totalPlaying: number): void {
+  setPresenceState({
+    totalPlaying: Math.max(0, totalPlaying),
+    sameTrackCount: 0,
+  })
 }
 
 export function usePresence(): PresenceState {
@@ -62,4 +94,256 @@ export function getPresenceDisplay(totalPlaying: number, isSelfPlaying: boolean)
  */
 export function getVisibleListenerCount(totalPlaying: number, isSelfPlaying: boolean): number {
   return Math.max(0, totalPlaying - (isSelfPlaying ? 1 : 0))
+}
+
+function getPresenceWebSocketUrl(): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${window.location.host}/api/presence`
+}
+
+function parseServerMessage(raw: unknown): ServerPresencePayload | null {
+  if (typeof raw !== 'string' || raw === 'pong') {
+    return null
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<ServerPresencePayload>
+    if (parsed.type !== 'presence' || typeof parsed.totalPlaying !== 'number') {
+      return null
+    }
+    return {
+      type: 'presence',
+      totalPlaying: Math.max(0, Math.floor(parsed.totalPlaying)),
+      sameTrackCount:
+        typeof parsed.sameTrackCount === 'number'
+          ? Math.max(0, Math.floor(parsed.sameTrackCount))
+          : 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function usePresenceConnection(isPlaying: boolean, trackKey: string | null): void {
+  const desiredStateRef = useRef<{ isPlaying: boolean; trackKey: string | null }>({
+    isPlaying,
+    trackKey: isPlaying ? trackKey : null,
+  })
+
+  const sendLatestStateRef = useRef<(() => void) | null>(null)
+  const evaluateConnectionRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    let disposed = false
+    let ws: WebSocket | null = null
+    let lastSent: { isPlaying: boolean; trackKey: string | null } | null = null
+    let reconnectAttempt = 0
+    let reconnectTimer: number | null = null
+    let idleDisconnectTimer: number | null = null
+    let sendDebounceTimer: number | null = null
+    let pingTimer: number | null = null
+
+    const clearTimer = (timer: number | null) => {
+      if (timer !== null) {
+        window.clearTimeout(timer)
+      }
+      return null
+    }
+
+    const stopPing = () => {
+      if (pingTimer !== null) {
+        window.clearInterval(pingTimer)
+        pingTimer = null
+      }
+    }
+
+    const shouldStayConnected = () =>
+      document.visibilityState === 'visible' || desiredStateRef.current.isPlaying
+
+    const sendState = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        return
+      }
+      const desired = desiredStateRef.current
+      if (
+        lastSent &&
+        lastSent.isPlaying === desired.isPlaying &&
+        lastSent.trackKey === desired.trackKey
+      ) {
+        return
+      }
+      const payload: ClientPresencePayload = {
+        type: 'state',
+        isPlaying: desired.isPlaying,
+        trackKey: desired.trackKey,
+      }
+      try {
+        ws.send(JSON.stringify(payload))
+        lastSent = { ...desired }
+      } catch {
+        // Ignore send errors on closing sockets.
+      }
+    }
+
+    const scheduleStateSend = () => {
+      sendDebounceTimer = clearTimer(sendDebounceTimer)
+      sendDebounceTimer = window.setTimeout(() => {
+        sendDebounceTimer = null
+        sendState()
+      }, STATE_SEND_DEBOUNCE_MS)
+    }
+
+    const closeSocket = (resetPresence: boolean) => {
+      reconnectTimer = clearTimer(reconnectTimer)
+      sendDebounceTimer = clearTimer(sendDebounceTimer)
+      stopPing()
+      lastSent = null
+      if (ws) {
+        const current = ws
+        ws = null
+        current.onopen = null
+        current.onmessage = null
+        current.onerror = null
+        current.onclose = null
+        try {
+          current.close(1000)
+        } catch {
+          // Ignore close errors.
+        }
+      }
+      if (resetPresence) {
+        setPresenceState(DEFAULT_PRESENCE)
+      }
+    }
+
+    const scheduleReconnect = () => {
+      if (disposed || !shouldStayConnected() || reconnectTimer !== null) {
+        return
+      }
+      const delay = RECONNECT_DELAYS_MS[Math.min(reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)]
+      reconnectAttempt += 1
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null
+        connect()
+      }, delay)
+    }
+
+    const connect = () => {
+      if (disposed || !shouldStayConnected()) {
+        return
+      }
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        return
+      }
+
+      let socket: WebSocket
+      try {
+        socket = new WebSocket(getPresenceWebSocketUrl())
+      } catch {
+        scheduleReconnect()
+        return
+      }
+
+      ws = socket
+      lastSent = null
+
+      socket.onopen = () => {
+        if (disposed || ws !== socket) {
+          return
+        }
+        reconnectAttempt = 0
+        sendState()
+        stopPing()
+        pingTimer = window.setInterval(() => {
+          if (ws === socket && socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send('ping')
+            } catch {
+              // Ignore ping errors.
+            }
+          }
+        }, PING_INTERVAL_MS)
+      }
+
+      socket.onmessage = (event) => {
+        if (disposed || ws !== socket) {
+          return
+        }
+        const message = parseServerMessage(event.data)
+        if (!message) {
+          return
+        }
+        setPresenceState({
+          totalPlaying: message.totalPlaying,
+          sameTrackCount: message.sameTrackCount ?? 0,
+        })
+      }
+
+      socket.onerror = () => {
+        // Handled by onclose.
+      }
+
+      socket.onclose = () => {
+        if (ws !== socket) {
+          return
+        }
+        ws = null
+        lastSent = null
+        stopPing()
+        if (!disposed && shouldStayConnected()) {
+          scheduleReconnect()
+        }
+      }
+    }
+
+    const evaluateConnection = () => {
+      if (disposed) {
+        return
+      }
+      if (shouldStayConnected()) {
+        idleDisconnectTimer = clearTimer(idleDisconnectTimer)
+        connect()
+        return
+      }
+      if (idleDisconnectTimer === null && ws !== null) {
+        idleDisconnectTimer = window.setTimeout(() => {
+          idleDisconnectTimer = null
+          if (!disposed && !shouldStayConnected()) {
+            closeSocket(true)
+          }
+        }, BACKGROUND_IDLE_DISCONNECT_MS)
+      }
+    }
+
+    sendLatestStateRef.current = scheduleStateSend
+    evaluateConnectionRef.current = evaluateConnection
+
+    const handleVisibilityChange = () => {
+      evaluateConnection()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    evaluateConnection()
+
+    return () => {
+      disposed = true
+      sendLatestStateRef.current = null
+      evaluateConnectionRef.current = null
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      idleDisconnectTimer = clearTimer(idleDisconnectTimer)
+      closeSocket(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    desiredStateRef.current = {
+      isPlaying,
+      trackKey: isPlaying ? trackKey : null,
+    }
+    evaluateConnectionRef.current?.()
+    sendLatestStateRef.current?.()
+  }, [isPlaying, trackKey])
 }
