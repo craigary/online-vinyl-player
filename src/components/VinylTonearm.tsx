@@ -10,6 +10,8 @@ import {
 export interface VinylTonearmProps {
   /** Whether the tonearm is actively playing on the vinyl grooves. */
   isEngaged: boolean
+  /** Whether the vinyl disc is currently spinning (stylus light only glows while spinning and lowered). */
+  isDiscSpinning?: boolean
   /** When true (bare platter with no record), clicking does nothing and dragging retracts after a brief pause. */
   isEmptyPlatter?: boolean
   /** Playback progress in [0, 1] for subtle groove tracking. */
@@ -114,6 +116,7 @@ export const VinylTonearmBase = memo(function VinylTonearmBase({
 
 export const VinylTonearm = memo(function VinylTonearm({
   isEngaged,
+  isDiscSpinning = isEngaged,
   isEmptyPlatter = false,
   progress,
   onToggle,
@@ -189,8 +192,7 @@ export const VinylTonearm = memo(function VinylTonearm({
     return clamp(rawDeg, REST_ANGLE_DEG, GROOVE_END_DEG + 2)
   }
 
-  const showStylusLight =
-    !isEmptyPlatter && (dragAngle !== null ? dragAngle >= PARK_THRESHOLD_DEG : isEngaged)
+  const showStylusLight = !isEmptyPlatter && dragAngle === null && isEngaged && isDiscSpinning
 
   useEffect(() => {
     const glowEl = stylusGlowRef.current

@@ -329,7 +329,14 @@ export function usePresenceConnection(isPlaying: boolean, trackKey: string | nul
       evaluateConnection()
     }
 
+    const handleOnline = () => {
+      reconnectAttempt = 0
+      reconnectTimer = clearTimer(reconnectTimer)
+      evaluateConnection()
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', handleOnline)
     evaluateConnection()
 
     return () => {
@@ -337,6 +344,7 @@ export function usePresenceConnection(isPlaying: boolean, trackKey: string | nul
       sendLatestStateRef.current = null
       evaluateConnectionRef.current = null
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('online', handleOnline)
       idleDisconnectTimer = clearTimer(idleDisconnectTimer)
       closeSocket(true)
     }

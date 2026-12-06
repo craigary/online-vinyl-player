@@ -1549,7 +1549,11 @@ function NowPlayingPage() {
                       >
                         <div
                           className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
+                            isCenterSlot && isDiscBraked
+                              ? 'scale-[0.985]'
+                              : isCenterSlot && isDiscEngaged
+                                ? 'scale-100'
+                                : 'scale-[0.95]'
                           }`}
                           data-vinyl-disc={isCenterSlot ? 'center' : undefined}
                         >
@@ -1624,6 +1628,7 @@ function NowPlayingPage() {
                 <VinylTonearm
                   className="h-full w-full"
                   glowColor={activeAlbum?.theme.accent || activeAlbum?.theme.dominant}
+                  isDiscSpinning={isPlayingCurrent && !isDiscBraked && !isDeckSliding}
                   isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
                   onDragProgressChange={isEmptyDeck ? undefined : setDragProgress}
@@ -1700,7 +1705,11 @@ function NowPlayingPage() {
                   <div className={PORTRAIT_STAGE_BOX_CLASS}>
                     <div
                       className={`relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isCenterSlot && isDiscEngaged ? 'scale-100' : 'scale-[0.95]'
+                        isCenterSlot && isDiscBraked
+                          ? 'scale-[0.985]'
+                          : isCenterSlot && isDiscEngaged
+                            ? 'scale-100'
+                            : 'scale-[0.95]'
                       }`}
                       data-vinyl-disc={isCenterSlot ? 'center' : undefined}
                     >
@@ -1734,6 +1743,7 @@ function NowPlayingPage() {
                 <VinylTonearm
                   className="h-full w-full"
                   glowColor={activeAlbum?.theme.accent || activeAlbum?.theme.dominant}
+                  isDiscSpinning={isPlayingCurrent && !isDiscBraked && !isDeckSliding}
                   isEmptyPlatter={isEmptyDeck}
                   isEngaged={isTonearmEngaged}
                   onDragProgressChange={isEmptyDeck ? undefined : setDragProgress}
@@ -1785,7 +1795,11 @@ function NowPlayingPage() {
           )}
           {/* Fixed-height single-line status / scrub time / lyrics slot so title never shifts vertically */}
           {isDiscBraked ? (
-            <SingleLineLyric color={mutedColor} lineKey="disc-brake" text="按住制动 · 松手继续" />
+            <SingleLineLyric
+              color={mutedColor}
+              lineKey="disc-brake"
+              text="请不要在播放器上按压唱片"
+            />
           ) : dragParkedOverride === true ? (
             <SingleLineLyric color={mutedColor} lineKey="scrub-park" text="松手暂停" />
           ) : dragProgress !== null && duration > 0 ? (

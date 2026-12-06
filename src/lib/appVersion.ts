@@ -9,6 +9,25 @@ const APP_UPDATE_TOAST_ID = 'app-update'
 let lastCheckedAt = 0
 let inFlightCheck: Promise<void> | null = null
 
+function clearServiceWorkerHtmlCache(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return Promise.resolve()
+  }
+  const controller = navigator.serviceWorker.controller
+  if (!controller) {
+    return Promise.resolve()
+  }
+  return new Promise<void>((resolve) => {
+    const channel = new MessageChannel()
+    const timeoutId = window.setTimeout(resolve, 150)
+    channel.port1.onmessage = () => {
+      window.clearTimeout(timeoutId)
+      resolve()
+    }
+    controller.postMessage({ type: 'CLEAR_HTML_CACHE' }, [channel.port2])
+  })
+}
+
 interface VersionPayload {
   buildId?: unknown
 }
@@ -57,7 +76,9 @@ export function checkForAppUpdate(options?: { force?: boolean }): Promise<void> 
           label: '刷新',
           onClick: () => {
             flushPersistedPlayback()
-            window.location.reload()
+            void clearServiceWorkerHtmlCache().finally(() => {
+              window.location.reload()
+            })
           },
         },
       })
@@ -90,6 +111,12 @@ function handlePreloadError(): void {
 export function registerAppUpdateChecker(): () => void {
   if (typeof window === 'undefined' || import.meta.env.DEV) {
     return () => {}
+  }
+
+  if ('serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Ignore unsupported or restricted service worker environments
+    })
   }
 
   const startupTimerId = window.setTimeout(handleResume, STARTUP_CHECK_DELAY_MS)
