@@ -409,7 +409,9 @@ export function SiteFooterControls() {
 
               <div className="flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
-                  <div className="text-sm font-medium text-(--modal-text)">黑胶物理音效</div>
+                  <div className="text-sm font-medium text-(--modal-text)">
+                    黑胶物理音效（很烂，之后再调一下）
+                  </div>
                   <p className="text-xs leading-relaxed text-(--modal-subtitle)">
                     在播放与暂停时触发唱针与沟槽的摩擦音效
                   </p>
