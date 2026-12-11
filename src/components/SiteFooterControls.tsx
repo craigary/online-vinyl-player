@@ -1,13 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { Switch } from 'glisse'
-import {
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 
 import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
@@ -16,7 +8,6 @@ import { clearAudioCache, formatCacheBytes, useAudioCacheStats } from '#/lib/aud
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
 import { useColorScheme } from '#/lib/colorScheme'
-import { setPreference, usePreferences } from '#/lib/preferences'
 import { getPresenceDisplay, usePresence } from '#/lib/presence'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -65,7 +56,6 @@ export function SiteFooterControls() {
   const tabIdPrefix = useId()
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const cacheStats = useAudioCacheStats(isAboutModalOpen)
-  const preferences = usePreferences()
 
   useEffect(() => {
     const handleOpen = (tab: AboutTabId) => {
@@ -393,40 +383,7 @@ export function SiteFooterControls() {
           role="tabpanel"
           tabIndex={activeTab === 'preferences' ? 0 : undefined}
         >
-          <div
-            className="space-y-4 select-text"
-            data-theme={resolvedScheme}
-            style={
-              {
-                '--lg-on': resolvedScheme === 'dark' ? '#0a84ff' : '#007aff',
-              } as CSSProperties
-            }
-          >
-            <section className="space-y-4 rounded-2xl border border-[color-mix(in_srgb,var(--modal-text)_10%,transparent)] bg-[color-mix(in_srgb,var(--modal-text)_3.5%,transparent)] p-4 sm:p-5">
-              <h2 className="text-xs font-medium tracking-wider text-(--modal-subtitle) uppercase">
-                唱机手感 · Turntable Feel
-              </h2>
-
-              <div className="flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="text-sm font-medium text-(--modal-text)">
-                    黑胶物理音效（很烂，之后再调一下）
-                  </div>
-                  <p className="text-xs leading-relaxed text-(--modal-subtitle)">
-                    在播放与暂停时触发唱针与沟槽的摩擦音效
-                  </p>
-                </div>
-                <Switch
-                  aria-label="黑胶物理音效"
-                  checked={preferences.vinylSfx}
-                  className="shrink-0 origin-right scale-[0.84]"
-                  onCheckedChange={(checked) => {
-                    setPreference('vinylSfx', checked)
-                  }}
-                />
-              </div>
-            </section>
-
+          <div className="space-y-4 select-text">
             <section className="space-y-2.5 rounded-2xl border border-[color-mix(in_srgb,var(--modal-text)_10%,transparent)] bg-[color-mix(in_srgb,var(--modal-text)_3.5%,transparent)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-xs font-medium tracking-wider text-(--modal-subtitle) uppercase">
