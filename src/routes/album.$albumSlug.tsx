@@ -11,6 +11,8 @@ import {
 import { LiquidGlassButton } from '#/components/LiquidGlassButton'
 import { Modal } from '#/components/Modal'
 import { OverlayScrollArea } from '#/components/OverlayScrollArea'
+import { SnowCap, SnowFrostOverlay } from '#/components/SeasonalSnow'
+import { AlbumFallbackCover } from '#/components/VinylSleeve'
 import {
   attachCoverCanvasBridge,
   cancelAlbumTransition,
@@ -740,6 +742,14 @@ function AlbumDetailPage() {
             }}
             type="button"
           >
+            <SnowCap
+              className={`transition-opacity duration-700 ease-out motion-reduce:transition-none landscape:transition-none ${
+                isCoverRevealed && isContentEntered
+                  ? 'opacity-100'
+                  : 'opacity-0 landscape:opacity-100'
+              }`}
+              variant="sleeve-face"
+            />
             <div
               className="relative h-full w-full overflow-hidden rounded-md"
               ref={coverMediaRef}
@@ -748,24 +758,7 @@ function AlbumDetailPage() {
               }}
             >
               {!imageLoaded ? (
-                <div
-                  className="flex h-full w-full flex-col justify-between p-6 text-left select-none"
-                  style={{
-                    background: `radial-gradient(circle at 28% 24%, ${album.theme.accent}, ${album.theme.dominant} 72%)`,
-                  }}
-                >
-                  <span className="text-xs tracking-widest uppercase" style={{ color: mutedColor }}>
-                    {album.releaseDate}
-                  </span>
-                  <div>
-                    <p className="text-xs tracking-wider uppercase" style={{ color: mutedColor }}>
-                      {catalog.artist.name}
-                    </p>
-                    <p className="font-album-title mt-1 text-2xl leading-tight tracking-tight">
-                      {album.title}
-                    </p>
-                  </div>
-                </div>
+                <AlbumFallbackCover album={album} artistName={catalog.artist.name} />
               ) : null}
 
               {showImage ? (
@@ -799,6 +792,13 @@ function AlbumDetailPage() {
                   src={coverUrl}
                 />
               ) : null}
+              <SnowFrostOverlay
+                className={`transition-opacity duration-700 ease-out motion-reduce:transition-none landscape:transition-none ${
+                  isCoverRevealed && isContentEntered
+                    ? 'opacity-100'
+                    : 'opacity-0 landscape:opacity-100'
+                }`}
+              />
             </div>
           </button>
 

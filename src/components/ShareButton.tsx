@@ -4,6 +4,7 @@ import { type CSSProperties, useState } from 'react'
 import { encode as encodeQr } from 'uqr'
 
 import { Modal } from '#/components/Modal'
+import { SnowCap } from '#/components/SeasonalSnow'
 import { openAboutModal } from '#/components/SiteFooterControls'
 import { useAudioPlayerMeta } from '#/lib/audioPlayer'
 import { useCatalog } from '#/lib/catalogContext'
@@ -630,7 +631,10 @@ export function ShareButton() {
         onPointerDown={(event) => event.stopPropagation()}
         style={{ '--lg-control-size': '32px' } as CSSProperties}
       >
-        <Menu align="end" aria-label="更多" icon={moreTriggerIcon} items={items} />
+        <div className="relative inline-flex">
+          <SnowCap variant="icon" />
+          <Menu align="end" aria-label="更多" icon={moreTriggerIcon} items={items} />
+        </div>
       </div>
 
       <Modal

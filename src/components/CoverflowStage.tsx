@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { SnowCap } from '#/components/SeasonalSnow'
 import { VinylSleeve, type VinylSleeveBoxHandle } from '#/components/VinylSleeve'
 import {
   cancelAlbumTransition,
@@ -179,6 +180,7 @@ export function CoverflowStage() {
   const [partingIndex, setPartingIndex] = useState<number | null>(
     initialReturningIndex >= 0 ? initialReturningIndex : null
   )
+  const [isPartingToLeave, setIsPartingToLeave] = useState(false)
   const partingIndexRef = useRef<number | null>(
     initialReturningIndex >= 0 ? initialReturningIndex : null
   )
@@ -867,6 +869,7 @@ export function CoverflowStage() {
       const wasHovered = !options?.ignoreDragGuard && hoveredIndexRef.current === index
       partingIndexRef.current = index
       setPartingIndex(index)
+      setIsPartingToLeave(true)
       physicsRef.current.targetPartProgress = 1
       scheduleTick()
 
@@ -1218,6 +1221,7 @@ export function CoverflowStage() {
                   }
                   isParted={isParted}
                   isPriorityImage={Math.abs(index - activeIndex) <= 2}
+                  isSnowSuppressed={isParted && isPartingToLeave}
                   onSelectIndex={handleSelectIndex}
                   orientation={orientation}
                   size={sleeveSize}
@@ -1258,27 +1262,30 @@ export function CoverflowStage() {
           }`}
           data-theme={resolvedScheme}
         >
-          <Glass
-            aria-live="polite"
-            className="inline-flex h-8 max-w-full items-center overflow-hidden rounded-full px-3.5 text-xs font-medium tracking-wide text-(--glass-text) transition-[width,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            interactive
-            onPointerDown={(event) => event.stopPropagation()}
-            style={indicatorWidth !== null ? { width: `${indicatorWidth}px` } : undefined}
-          >
-            <span className="flex w-full min-w-0 items-center">
-              <span className="inline-flex shrink-0 items-center" ref={indicatorPrefixRef}>
-                <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
-                  {activeAlbum.releaseDate}
+          <div className="relative inline-flex max-w-full">
+            <SnowCap variant="pill" />
+            <Glass
+              aria-live="polite"
+              className="inline-flex h-8 max-w-full items-center overflow-hidden rounded-full px-3.5 text-xs font-medium tracking-wide text-(--glass-text) transition-[width,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              interactive
+              onPointerDown={(event) => event.stopPropagation()}
+              style={indicatorWidth !== null ? { width: `${indicatorWidth}px` } : undefined}
+            >
+              <span className="flex w-full min-w-0 items-center">
+                <span className="inline-flex shrink-0 items-center" ref={indicatorPrefixRef}>
+                  <span className="tabular-nums" style={{ color: 'var(--glass-text-muted)' }}>
+                    {activeAlbum.releaseDate}
+                  </span>
+                  <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
+                    ·
+                  </span>
                 </span>
-                <span className="mx-1.5" style={{ color: 'var(--glass-text-sep)' }}>
-                  ·
+                <span className="truncate" ref={indicatorTitleRef}>
+                  {activeAlbum.title}
                 </span>
               </span>
-              <span className="truncate" ref={indicatorTitleRef}>
-                {activeAlbum.title}
-              </span>
-            </span>
-          </Glass>
+            </Glass>
+          </div>
         </div>
       ) : null}
     </main>

@@ -11,6 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
+import { SnowCap, SnowFrostOverlay } from '#/components/SeasonalSnow'
 import { VinylDisc, VinylPlatter } from '#/components/VinylDisc'
 import { VinylTonearm, VinylTonearmBase } from '#/components/VinylTonearm'
 import {
@@ -1584,7 +1585,7 @@ function NowPlayingPage() {
                 >
                   <div className="relative flex items-center">
                     <div
-                      className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] overflow-hidden rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
+                      className="pointer-events-auto relative aspect-square w-[min(39dvw,62dvh,460px)] rounded-md shadow-[0_28px_72px_rgba(0,0,0,0.32)]"
                       ref={isCenterSlot ? landscapeJacketRef : undefined}
                       style={{
                         transform: 'rotate(-2.5deg)',
@@ -1593,18 +1594,22 @@ function NowPlayingPage() {
                         pointerEvents: isCenterSlot && !isJacketRevealed ? 'none' : undefined,
                       }}
                     >
-                      {slotCoverUrl ? (
-                        <img
-                          alt={`${album.title} 专辑封面`}
-                          className="h-full w-full object-cover"
-                          decoding="sync"
-                          draggable={false}
-                          fetchPriority="high"
-                          loading="eager"
-                          onLoad={() => markCoverUrlLoaded(slotCoverUrl)}
-                          src={slotCoverUrl}
-                        />
-                      ) : null}
+                      {isCenterSlot ? <SnowCap variant="sleeve-face" /> : null}
+                      <div className="relative h-full w-full overflow-hidden rounded-md">
+                        {slotCoverUrl ? (
+                          <img
+                            alt={`${album.title} 专辑封面`}
+                            className="h-full w-full object-cover"
+                            decoding="sync"
+                            draggable={false}
+                            fetchPriority="high"
+                            loading="eager"
+                            onLoad={() => markCoverUrlLoaded(slotCoverUrl)}
+                            src={slotCoverUrl}
+                          />
+                        ) : null}
+                        {isCenterSlot ? <SnowFrostOverlay /> : null}
+                      </div>
                     </div>
                     <div className="ml-[-12%] aspect-square w-[min(38dvw,60dvh,446px)]" />
                   </div>

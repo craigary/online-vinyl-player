@@ -1,11 +1,13 @@
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { HeadContent, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
+import { createServerFn } from '@tanstack/react-start'
 import { useEffect } from 'react'
 
 import { AlbumTransitionOverlay } from '#/components/AlbumTransitionOverlay'
 import { PlayerDock } from '#/components/PlayerDock'
 import { PresenceBadge } from '#/components/PresenceBadge'
+import { SeasonalSnow } from '#/components/SeasonalSnow'
 import { ShareButton } from '#/components/ShareButton'
 import { SiteFooterControls } from '#/components/SiteFooterControls'
 import { SiteLogo } from '#/components/SiteLogo'
@@ -34,11 +36,16 @@ const OG_IMAGE_URL = getSiteUrl('/og.jpg')
 const HOME_URL = getAbsoluteSiteUrl('/')
 const MEDIA_ORIGIN = getMediaOrigin()
 
+const getFeatureFlagsFn = createServerFn({ method: 'GET' }).handler(async () => {
+  const { getFeatureFlagsForRequest } = await import('#/lib/featureFlags.server')
+  return getFeatureFlagsForRequest()
+})
+
 export const Route = createRootRoute({
   staleTime: Infinity,
   loader: async () => {
-    const catalog = await loadInitialCatalog()
-    return { catalog }
+    const [catalog, featureFlags] = await Promise.all([loadInitialCatalog(), getFeatureFlagsFn()])
+    return { catalog, featureFlags }
   },
   head: ({ loaderData }) => {
     const artistName = loaderData?.catalog.artist.name ?? DEFAULT_ARTIST_NAME
@@ -126,7 +133,7 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const { catalog } = Route.useLoaderData()
+  const { catalog, featureFlags } = Route.useLoaderData()
   const router = useRouter()
   syncClientCatalog(catalog)
 
@@ -178,14 +185,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <CatalogProvider catalog={catalog}>
-          {children}
-          <SiteLogo />
-          <PresenceBadge />
-          <ShareButton />
-          <SiteFooterControls />
-          <PlayerDock />
-          <AlbumTransitionOverlay />
-          <Toaster />
+          <SeasonalSnow enabled={featureFlags.seasonalSnow}>
+            {children}
+            <SiteLogo />
+            <PresenceBadge />
+            <ShareButton />
+            <SiteFooterControls />
+            <PlayerDock />
+            <AlbumTransitionOverlay />
+            <Toaster />
+          </SeasonalSnow>
         </CatalogProvider>
         <TanStackDevtools
           config={{

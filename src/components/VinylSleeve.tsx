@@ -1,5 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 
+import { SnowCap, SnowFrostOverlay, useSeasonalSnowEnabled } from '#/components/SeasonalSnow'
 import {
   getMediaUrl,
   getOptimizedCoverUrl,
@@ -35,6 +36,7 @@ export interface VinylSleeveBoxProps {
   tiltY: number
   isHovered?: boolean
   isPriorityImage?: boolean
+  isSnowSuppressed?: boolean
   opacity?: number
   borderRadius?: number
   shadeStrength?: number
@@ -60,6 +62,7 @@ export interface VinylSleeveProps {
   initialPartProgress: number
   isHiddenForTransition: boolean
   isPriorityImage: boolean
+  isSnowSuppressed?: boolean
   onSelectIndex: (index: number) => void
   imperativeRef?: Ref<VinylSleeveBoxHandle>
 }
@@ -70,6 +73,44 @@ function getSpineTextColor(isDark: boolean): string {
 
 function getSpineMutedColor(isDark: boolean): string {
   return isDark ? 'rgba(255, 255, 255, 0.62)' : 'rgba(18, 18, 22, 0.56)'
+}
+
+export function AlbumFallbackCover({ album, artistName }: { album: Album; artistName: string }) {
+  const textColor = getSpineTextColor(album.theme.isDark)
+  const mutedColor = getSpineMutedColor(album.theme.isDark)
+
+  return (
+    <div
+      className="relative flex h-full w-full flex-col justify-between overflow-hidden p-5 text-left select-none"
+      style={{
+        background: `radial-gradient(circle at 28% 24%, ${album.theme.accent}, ${album.theme.dominant} 72%)`,
+        color: textColor,
+      }}
+    >
+      {/* Subtle vinyl disc silhouette inside fallback jacket */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[-18%] bottom-[-18%] h-[78%] w-[78%] rounded-full opacity-20"
+        style={{
+          background:
+            'repeating-radial-gradient(circle, rgba(255,255,255,0.22) 0 1px, transparent 1px 6px)',
+          border: '1px solid rgba(255,255,255,0.28)',
+        }}
+      />
+      <div className="relative flex items-center justify-between text-xs tracking-widest uppercase">
+        <span style={{ color: mutedColor }}>{album.releaseDate}</span>
+        <span style={{ color: mutedColor }}>{album.tracks.length} tracks</span>
+      </div>
+      <div className="relative">
+        <p className="text-xs font-medium tracking-wider uppercase" style={{ color: mutedColor }}>
+          {artistName}
+        </p>
+        <h2 className="font-album-title mt-1 line-clamp-3 text-xl leading-tight tracking-tight">
+          {album.title}
+        </h2>
+      </div>
+    </div>
+  )
 }
 
 export const VinylSleeveBox = memo(function VinylSleeveBox({
@@ -83,6 +124,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   tiltY,
   isHovered = false,
   isPriorityImage = false,
+  isSnowSuppressed = false,
   opacity = 1,
   borderRadius = 0,
   shadeStrength = 1,
@@ -94,14 +136,20 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   const imgRef = useRef<HTMLImageElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const frontRef = useRef<HTMLDivElement>(null)
+  const frontSnowRef = useRef<HTMLDivElement>(null)
   const shadeRef = useRef<HTMLDivElement>(null)
   const glossRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLDivElement>(null)
   const hitAreaRef = useRef<HTMLDivElement>(null)
   const spineARef = useRef<HTMLDivElement>(null)
   const spineBRef = useRef<HTMLDivElement>(null)
+  const spineASnowRef = useRef<HTMLDivElement>(null)
+  const spineBSnowRef = useRef<HTMLDivElement>(null)
   const edgeARef = useRef<HTMLDivElement>(null)
   const edgeBRef = useRef<HTMLDivElement>(null)
+  const snowEnabled = useSeasonalSnowEnabled()
+  const showLandscapeSnow = orientation === 'landscape' && snowEnabled && !isSnowSuppressed
+  const faceSnowClassName = `transition-opacity duration-150 motion-reduce:transition-none ${isSnowSuppressed ? 'opacity-0' : 'opacity-100'}`
   const [useRawFallback, setUseRawFallback] = useState(() => isOptimizedCoverUnavailable())
   const optimizedCoverUrl = getOptimizedCoverUrl(album.cover.key)
   const rawCoverUrl = getMediaUrl(album.cover.key)
@@ -206,38 +254,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
     </div>
   )
 
-  const fallbackCover = (
-    <div
-      className="relative flex h-full w-full flex-col justify-between overflow-hidden p-5 select-none"
-      style={{
-        background: `radial-gradient(circle at 28% 24%, ${album.theme.accent}, ${album.theme.dominant} 72%)`,
-        color: textColor,
-      }}
-    >
-      {/* Subtle vinyl disc silhouette inside fallback jacket */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-[-18%] bottom-[-18%] h-[78%] w-[78%] rounded-full opacity-20"
-        style={{
-          background:
-            'repeating-radial-gradient(circle, rgba(255,255,255,0.22) 0 1px, transparent 1px 6px)',
-          border: '1px solid rgba(255,255,255,0.28)',
-        }}
-      />
-      <div className="relative flex items-center justify-between text-xs tracking-widest uppercase">
-        <span style={{ color: mutedColor }}>{album.releaseDate}</span>
-        <span style={{ color: mutedColor }}>{album.tracks.length} tracks</span>
-      </div>
-      <div className="relative">
-        <p className="text-xs font-medium tracking-wider uppercase" style={{ color: mutedColor }}>
-          {artistName}
-        </p>
-        <h2 className="font-album-title mt-1 line-clamp-3 text-xl leading-tight tracking-tight">
-          {album.title}
-        </h2>
-      </div>
-    </div>
-  )
+  const fallbackCover = <AlbumFallbackCover album={album} artistName={artistName} />
 
   const shadowRad = (shadowRotateZ * Math.PI) / 180
   const isPlayerShadow = shadowVariant === 'player'
@@ -280,6 +297,12 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           frontRef.current.style.filter = nextFaceBlurFilter
           frontRef.current.style.opacity = opacityStr
           frontRef.current.style.visibility = visibilityStr
+        }
+
+        if (frontSnowRef.current) {
+          frontSnowRef.current.style.filter = nextFaceBlurFilter
+          frontSnowRef.current.style.opacity = opacityStr
+          frontSnowRef.current.style.visibility = visibilityStr
         }
 
         if (shadeRef.current) {
@@ -326,10 +349,22 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           spineARef.current.style.visibility = visibilityStr
         }
 
+        if (spineASnowRef.current) {
+          spineASnowRef.current.style.filter = nextFaceBlurFilter
+          spineASnowRef.current.style.opacity = opacityStr
+          spineASnowRef.current.style.visibility = visibilityStr
+        }
+
         if (spineBRef.current) {
           spineBRef.current.style.filter = nextFaceBlurFilter
           spineBRef.current.style.opacity = opacityStr
           spineBRef.current.style.visibility = visibilityStr
+        }
+
+        if (spineBSnowRef.current) {
+          spineBSnowRef.current.style.filter = nextFaceBlurFilter
+          spineBSnowRef.current.style.opacity = opacityStr
+          spineBSnowRef.current.style.visibility = visibilityStr
         }
 
         if (edgeARef.current) {
@@ -446,6 +481,9 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           />
         ) : null}
 
+        {/* Subtle top frost mist under snow cap (landscape only, pure CSS gradient to keep 3D shelf 60/120fps) */}
+        {orientation === 'landscape' ? <SnowFrostOverlay className={faceSnowClassName} /> : null}
+
         {/* Subtle cardboard edge highlight */}
         {shadeStrength > 0.01 ? (
           <div
@@ -460,7 +498,26 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
         ) : null}
       </div>
 
-      {/* Back face (prevents hollow box during 3D rotation & styled for 360° flip) */}
+      {/* Seasonal snow cap sitting just in front of the 3D sleeve front face (landscape only) */}
+      {orientation === 'landscape' ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          ref={frontSnowRef}
+          style={{
+            transform: `translateZ(${halfDepth + 1}px)`,
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            filter: faceBlurFilter,
+            opacity,
+            visibility: faceVisibility,
+          }}
+        >
+          <SnowCap className={faceSnowClassName} variant="sleeve-face" />
+        </div>
+      ) : null}
+
+      {/* Back face (prevents hollow box during 3D rotation & styled for 3D flip) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -477,6 +534,9 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           visibility: faceVisibility,
         }}
       >
+        {orientation === 'landscape' ? (
+          <SnowCap className={faceSnowClassName} variant="sleeve-face" />
+        ) : null}
         <div
           className="pointer-events-none absolute inset-[14%] rounded-full opacity-20"
           style={{
@@ -540,6 +600,24 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
                   {spineLabel}
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-1/2"
+                ref={spineASnowRef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${-halfSize - 0.5}px) rotateY(-90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                <SnowCap className={faceSnowClassName} variant="sleeve-spine" />
+              </div>
 
               {/* Right spine (visible for sleeves on the right of center) */}
               <div
@@ -573,6 +651,24 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
                   {spineLabel}
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-1/2"
+                ref={spineBSnowRef}
+                style={{
+                  width: depth,
+                  height: size,
+                  marginLeft: -halfDepth,
+                  transform: `translateX(${halfSize + 0.5}px) rotateY(90deg)`,
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  filter: faceBlurFilter,
+                  opacity: sideFaceOpacity,
+                  visibility: sideFaceVisibility,
+                }}
+              >
+                <SnowCap className={faceSnowClassName} variant="sleeve-spine" />
+              </div>
 
               {/* Top & bottom cardboard edges */}
               <div
@@ -586,9 +682,10 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
                   transform: `translateY(${-halfSize}px) rotateX(90deg)`,
                   backfaceVisibility: 'hidden',
                   WebkitBackfaceVisibility: 'hidden',
-                  backgroundColor: album.theme.dominant,
+                  backgroundColor: showLandscapeSnow ? '#ffffff' : album.theme.dominant,
+                  backgroundImage: undefined,
                   clipPath: horizontalEdgeClip,
-                  filter: 'brightness(1.08)',
+                  filter: showLandscapeSnow ? undefined : 'brightness(1.08)',
                   opacity: sideFaceOpacity,
                   visibility: sideFaceVisibility,
                 }}
@@ -741,6 +838,7 @@ export const VinylSleeve = memo(function VinylSleeve({
   initialPartProgress,
   isHiddenForTransition,
   isPriorityImage,
+  isSnowSuppressed = false,
   onSelectIndex,
   imperativeRef,
 }: VinylSleeveProps) {
@@ -772,6 +870,7 @@ export const VinylSleeve = memo(function VinylSleeve({
         imperativeRef={imperativeRef}
         isHovered={isHovered}
         isPriorityImage={isPriorityImage}
+        isSnowSuppressed={isSnowSuppressed}
         opacity={partedOpacity}
         orientation={orientation}
         size={size}

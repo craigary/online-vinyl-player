@@ -1,6 +1,7 @@
 import { Button as GlisseButton } from 'glisse'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
+import { SnowCap } from '#/components/SeasonalSnow'
 import type { ResolvedColorScheme } from '#/lib/colorScheme'
 
 type GlisseButtonProps = ComponentPropsWithoutRef<typeof GlisseButton>
@@ -38,14 +39,17 @@ export function LiquidGlassButton({
 
   return (
     <div className={containerClassName} data-theme={theme}>
-      <GlisseButton
-        className={className ? `${baseClassName} ${className}` : baseClassName}
-        icon={renderedIcon}
-        size={size}
-        {...props}
-      >
-        {children}
-      </GlisseButton>
+      <div className="relative inline-flex">
+        <SnowCap variant={isIconOnly ? 'icon' : 'pill'} />
+        <GlisseButton
+          className={className ? `${baseClassName} ${className}` : baseClassName}
+          icon={renderedIcon}
+          size={size}
+          {...props}
+        >
+          {children}
+        </GlisseButton>
+      </div>
     </div>
   )
 }
