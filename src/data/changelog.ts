@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
   {
+    date: '2026-12-12',
+    items: [
+      '新增冬季飘雪与积雪效果。',
+      '优化电脑端封面墙的横向滚动体验。',
+      '优化封面加载中的样式。',
+    ],
+  },
+  {
     date: '2026-12-06',
     items: [
       '新增「偏好设置」页面，支持开启黑胶唱机物理音效。',

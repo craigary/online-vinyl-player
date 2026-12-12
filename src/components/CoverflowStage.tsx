@@ -100,6 +100,7 @@ export function CoverflowStage() {
   const { isDark, resolvedScheme } = useColorScheme()
   const stageRef = useRef<HTMLDivElement>(null)
   const wheelTimerRef = useRef<number | null>(null)
+  const wheelRafIdRef = useRef<number>(0)
   const lastDragDistanceRef = useRef(0)
   const pointerStateRef = useRef<{
     pointerId: number | null
@@ -286,7 +287,10 @@ export function CoverflowStage() {
         curOrientation === 'landscape'
           ? `translate3d(${(pose.centerX - halfSize).toFixed(2)}px, ${(-halfSize).toFixed(2)}px, ${pose.centerZ.toFixed(2)}px) rotateY(${pose.rotateY.toFixed(2)}deg)`
           : `translate3d(${(-halfSize).toFixed(2)}px, ${(pose.centerY - halfSize).toFixed(2)}px, ${pose.centerZ.toFixed(2)}px) rotateX(${pose.rotateX.toFixed(2)}deg)`
-      slotEl.style.zIndex = String(Math.round(1000 - absDist * 40) + (sign > 0 ? 0 : 1))
+      const nextZIndex = String(Math.round(1000 - absDist * 40) + (sign > 0 ? 0 : 1))
+      if (slotEl.style.zIndex !== nextZIndex) {
+        slotEl.style.zIndex = nextZIndex
+      }
 
       const isHiddenForTransition = curHiddenSlug === album.slug
       const partedOpacity = isHiddenForTransition
@@ -317,6 +321,10 @@ export function CoverflowStage() {
   }, [albums, maxIndex])
 
   const scheduleTick = useCallback(() => {
+    if (wheelRafIdRef.current !== 0 && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(wheelRafIdRef.current)
+      wheelRafIdRef.current = 0
+    }
     if (rafIdRef.current !== 0 || typeof window === 'undefined') {
       return
     }
@@ -682,7 +690,13 @@ export function CoverflowStage() {
       } else {
         state.offset = clamp(state.offset + wheelDelta, -0.85, maxIndex + 0.85)
       }
-      applyFrame()
+      // Batch wheel DOM updates to vsync so high-frequency trackpads/mice never apply multiple frames before paint
+      if (rafIdRef.current === 0 && wheelRafIdRef.current === 0) {
+        wheelRafIdRef.current = window.requestAnimationFrame(() => {
+          wheelRafIdRef.current = 0
+          applyFrame()
+        })
+      }
 
       if (wheelTimerRef.current !== null) {
         window.clearTimeout(wheelTimerRef.current)
@@ -695,6 +709,10 @@ export function CoverflowStage() {
     el.addEventListener('wheel', handleWheel, { passive: false })
     return () => {
       el.removeEventListener('wheel', handleWheel)
+      if (wheelRafIdRef.current !== 0) {
+        window.cancelAnimationFrame(wheelRafIdRef.current)
+        wheelRafIdRef.current = 0
+      }
       if (wheelTimerRef.current !== null) {
         window.clearTimeout(wheelTimerRef.current)
       }

@@ -147,6 +147,27 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   const spineBSnowRef = useRef<HTMLDivElement>(null)
   const edgeARef = useRef<HTMLDivElement>(null)
   const edgeBRef = useRef<HTMLDivElement>(null)
+  const lastFrameCacheRef = useRef<{
+    boxTransform: string
+    filter: string
+    opacity: string
+    visibility: string
+    shadeDisplay: string
+    shadeOpacity: string
+    glossTransform: string
+    hitDisplay: string
+    hitTransform: string
+  }>({
+    boxTransform: '',
+    filter: '',
+    opacity: '',
+    visibility: '',
+    shadeDisplay: '',
+    shadeOpacity: '',
+    glossTransform: '',
+    hitDisplay: '',
+    hitTransform: '',
+  })
   const snowEnabled = useSeasonalSnowEnabled()
   const showLandscapeSnow = orientation === 'landscape' && snowEnabled && !isSnowSuppressed
   const faceSnowClassName = `transition-opacity duration-150 motion-reduce:transition-none ${isSnowSuppressed ? 'opacity-0' : 'opacity-100'}`
@@ -204,14 +225,17 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
   const faceShadeOpacity =
     Math.min(0.28, Math.max(0.03, (1 - Math.min(absDist, 4) / 4) * 0.22)) * shadeStrength
 
-  // Edge blur for outer sleeves, applied only on 2D leaf faces so preserve-3d never flattens
-  const edgeBlur = absDist > 2.85 ? Math.min(5.5, (absDist - 2.85) * 2.1) * shadeStrength : 0
-  const faceBlurFilter = edgeBlur > 0.15 ? `blur(${edgeBlur.toFixed(2)}px)` : undefined
+  // Edge blur for outer sleeves, quantized to 0.5px steps so layers aren't re-rasterized every frame
+  const rawEdgeBlur = absDist > 2.85 ? Math.min(5.5, (absDist - 2.85) * 2.1) * shadeStrength : 0
+  const edgeBlur = rawEdgeBlur > 0.2 ? Math.round(rawEdgeBlur * 2) / 2 : 0
+  const faceBlurFilter = edgeBlur > 0 ? `blur(${edgeBlur}px)` : undefined
 
   // Gloss angle shifts gently with axis-locked parallax tilt & scroll position
+  const baseGlossAngle = orientation === 'landscape' ? 114 : 148
   const glossAngle =
-    orientation === 'landscape' ? 114 + tiltX * 10 + distance * 5 : 148 + tiltY * 10 + distance * 5
+    baseGlossAngle + (orientation === 'landscape' ? tiltX : tiltY) * 10 + distance * 5
   const glossPosition = 48 + (orientation === 'landscape' ? tiltX : tiltY) * 10
+  const glossTransform = `translate3d(${((glossPosition - 48) * 0.45).toFixed(2)}%, 0, 0) rotate(${(glossAngle - baseGlossAngle).toFixed(2)}deg)`
 
   const halfDepth = depth / 2
   const halfSize = size / 2
@@ -271,110 +295,187 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
     imperativeRef,
     () => ({
       updateFrame(frame) {
+        const cache = lastFrameCacheRef.current
         const nextAbsDist = Math.abs(frame.distance)
         const nextFaceShadeOpacity =
           Math.min(0.28, Math.max(0.03, (1 - Math.min(nextAbsDist, 4) / 4) * 0.22)) * shadeStrength
-        const nextEdgeBlur =
+        const rawEdgeBlur =
           nextAbsDist > 2.85 ? Math.min(5.5, (nextAbsDist - 2.85) * 2.1) * shadeStrength : 0
-        const nextFaceBlurFilter = nextEdgeBlur > 0.15 ? `blur(${nextEdgeBlur.toFixed(2)}px)` : ''
+        const nextEdgeBlur = rawEdgeBlur > 0.2 ? Math.round(rawEdgeBlur * 2) / 2 : 0
+        const nextFaceBlurFilter = nextEdgeBlur > 0 ? `blur(${nextEdgeBlur}px)` : ''
+        const baseAngle = orientation === 'landscape' ? 114 : 148
         const nextGlossAngle =
-          orientation === 'landscape'
-            ? 114 + frame.tiltX * 10 + frame.distance * 5
-            : 148 + frame.tiltY * 10 + frame.distance * 5
+          baseAngle +
+          (orientation === 'landscape' ? frame.tiltX : frame.tiltY) * 10 +
+          frame.distance * 5
         const nextGlossPos = 48 + (orientation === 'landscape' ? frame.tiltX : frame.tiltY) * 10
+        const nextGlossTransform = `translate3d(${((nextGlossPos - 48) * 0.45).toFixed(2)}%, 0, 0) rotate(${(nextGlossAngle - baseAngle).toFixed(2)}deg)`
         const opacityStr = String(frame.opacity)
         const visibilityStr = frame.opacity <= 0.002 ? 'hidden' : ''
+        const nextBoxTransform = frame.isHovered
+          ? orientation === 'landscape'
+            ? 'translate3d(0, -10px, 0)'
+            : `translate3d(0, ${frame.distance <= 0 ? -14 : 14}px, 0)`
+          : 'translate3d(0, 0, 0)'
 
-        if (boxRef.current) {
-          boxRef.current.style.transform = frame.isHovered
-            ? orientation === 'landscape'
-              ? 'translate3d(0, -10px, 0)'
-              : `translate3d(0, ${frame.distance <= 0 ? -14 : 14}px, 0)`
-            : 'translate3d(0, 0, 0)'
+        if (boxRef.current && cache.boxTransform !== nextBoxTransform) {
+          cache.boxTransform = nextBoxTransform
+          boxRef.current.style.transform = nextBoxTransform
         }
 
-        if (frontRef.current) {
-          frontRef.current.style.filter = nextFaceBlurFilter
-          frontRef.current.style.opacity = opacityStr
-          frontRef.current.style.visibility = visibilityStr
-        }
+        const filterChanged = cache.filter !== nextFaceBlurFilter
+        const opacityChanged = cache.opacity !== opacityStr
+        const visibilityChanged = cache.visibility !== visibilityStr
 
-        if (frontSnowRef.current) {
-          frontSnowRef.current.style.filter = nextFaceBlurFilter
-          frontSnowRef.current.style.opacity = opacityStr
-          frontSnowRef.current.style.visibility = visibilityStr
+        if (filterChanged || opacityChanged || visibilityChanged) {
+          cache.filter = nextFaceBlurFilter
+          cache.opacity = opacityStr
+          cache.visibility = visibilityStr
+
+          if (frontRef.current) {
+            if (filterChanged) {
+              frontRef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              frontRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              frontRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (frontSnowRef.current) {
+            if (filterChanged) {
+              frontSnowRef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              frontSnowRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              frontSnowRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (backRef.current) {
+            if (filterChanged) {
+              backRef.current.style.filter = nextFaceBlurFilter
+                ? `${nextFaceBlurFilter} brightness(0.76)`
+                : 'brightness(0.76)'
+            }
+            if (opacityChanged) {
+              backRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              backRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (spineARef.current) {
+            if (filterChanged) {
+              spineARef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              spineARef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              spineARef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (spineASnowRef.current) {
+            if (filterChanged) {
+              spineASnowRef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              spineASnowRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              spineASnowRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (spineBRef.current) {
+            if (filterChanged) {
+              spineBRef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              spineBRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              spineBRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (spineBSnowRef.current) {
+            if (filterChanged) {
+              spineBSnowRef.current.style.filter = nextFaceBlurFilter
+            }
+            if (opacityChanged) {
+              spineBSnowRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              spineBSnowRef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (edgeARef.current) {
+            if (opacityChanged) {
+              edgeARef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              edgeARef.current.style.visibility = visibilityStr
+            }
+          }
+
+          if (edgeBRef.current) {
+            if (opacityChanged) {
+              edgeBRef.current.style.opacity = opacityStr
+            }
+            if (visibilityChanged) {
+              edgeBRef.current.style.visibility = visibilityStr
+            }
+          }
         }
 
         if (shadeRef.current) {
-          if (nextFaceShadeOpacity > 0.002) {
-            shadeRef.current.style.display = ''
-            shadeRef.current.style.backgroundColor = `rgba(10, 12, 16, ${nextFaceShadeOpacity.toFixed(3)})`
-          } else {
-            shadeRef.current.style.display = 'none'
+          const nextShadeDisplay = nextFaceShadeOpacity > 0.002 ? '' : 'none'
+          if (cache.shadeDisplay !== nextShadeDisplay) {
+            cache.shadeDisplay = nextShadeDisplay
+            shadeRef.current.style.display = nextShadeDisplay
+          }
+          if (nextShadeDisplay === '') {
+            const nextShadeOpacity = nextFaceShadeOpacity.toFixed(3)
+            if (cache.shadeOpacity !== nextShadeOpacity) {
+              cache.shadeOpacity = nextShadeOpacity
+              shadeRef.current.style.opacity = nextShadeOpacity
+            }
           }
         }
 
-        if (glossRef.current) {
-          glossRef.current.style.background = `linear-gradient(${nextGlossAngle.toFixed(1)}deg, transparent ${
-            nextGlossPos - 24
-          }%, rgba(255,255,255,0.24) ${nextGlossPos}%, rgba(255,255,255,0.06) ${
-            nextGlossPos + 12
-          }%, transparent ${nextGlossPos + 28}%)`
-        }
-
-        if (backRef.current) {
-          backRef.current.style.filter = nextFaceBlurFilter
-            ? `${nextFaceBlurFilter} brightness(0.76)`
-            : 'brightness(0.76)'
-          backRef.current.style.opacity = opacityStr
-          backRef.current.style.visibility = visibilityStr
+        if (glossRef.current && cache.glossTransform !== nextGlossTransform) {
+          cache.glossTransform = nextGlossTransform
+          glossRef.current.style.transform = nextGlossTransform
         }
 
         if (hitAreaRef.current) {
-          if (nextAbsDist < 0.35) {
-            hitAreaRef.current.style.display = ''
-            hitAreaRef.current.style.visibility = visibilityStr
-            hitAreaRef.current.style.transform =
+          const nextHitDisplay = nextAbsDist < 0.35 ? '' : 'none'
+          if (cache.hitDisplay !== nextHitDisplay) {
+            cache.hitDisplay = nextHitDisplay
+            hitAreaRef.current.style.display = nextHitDisplay
+          }
+          if (nextHitDisplay === '') {
+            if (visibilityChanged) {
+              hitAreaRef.current.style.visibility = visibilityStr
+            }
+            const nextHitTransform =
               orientation === 'landscape'
                 ? `translateX(${frame.distance <= 0 ? -halfSize : halfSize}px) rotateY(${frame.distance <= 0 ? -90 : 90}deg) translateZ(1px)`
                 : `translateY(${frame.distance <= 0 ? -halfSize : halfSize}px) rotateX(${frame.distance <= 0 ? 90 : -90}deg) translateZ(1px)`
-          } else {
-            hitAreaRef.current.style.display = 'none'
+            if (cache.hitTransform !== nextHitTransform) {
+              cache.hitTransform = nextHitTransform
+              hitAreaRef.current.style.transform = nextHitTransform
+            }
           }
-        }
-
-        if (spineARef.current) {
-          spineARef.current.style.filter = nextFaceBlurFilter
-          spineARef.current.style.opacity = opacityStr
-          spineARef.current.style.visibility = visibilityStr
-        }
-
-        if (spineASnowRef.current) {
-          spineASnowRef.current.style.filter = nextFaceBlurFilter
-          spineASnowRef.current.style.opacity = opacityStr
-          spineASnowRef.current.style.visibility = visibilityStr
-        }
-
-        if (spineBRef.current) {
-          spineBRef.current.style.filter = nextFaceBlurFilter
-          spineBRef.current.style.opacity = opacityStr
-          spineBRef.current.style.visibility = visibilityStr
-        }
-
-        if (spineBSnowRef.current) {
-          spineBSnowRef.current.style.filter = nextFaceBlurFilter
-          spineBSnowRef.current.style.opacity = opacityStr
-          spineBSnowRef.current.style.visibility = visibilityStr
-        }
-
-        if (edgeARef.current) {
-          edgeARef.current.style.opacity = opacityStr
-          edgeARef.current.style.visibility = visibilityStr
-        }
-
-        if (edgeBRef.current) {
-          edgeBRef.current.style.opacity = opacityStr
-          edgeBRef.current.style.visibility = visibilityStr
         }
       },
     }),
@@ -460,23 +561,21 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
           ref={shadeRef}
           style={{
             display: faceShadeOpacity > 0.002 ? undefined : 'none',
-            backgroundColor: `rgba(10, 12, 16, ${faceShadeOpacity.toFixed(3)})`,
+            backgroundColor: '#0a0c10',
+            opacity: faceShadeOpacity.toFixed(3),
           }}
         />
 
-        {/* Plastic sleeve diagonal specular sheen */}
+        {/* Plastic sleeve diagonal specular sheen (GPU-composited transform on static gradient) */}
         {shadeStrength > 0.01 ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 mix-blend-screen"
+            className="pointer-events-none absolute -inset-[35%] mix-blend-screen"
             ref={glossRef}
             style={{
               opacity: shadeStrength,
-              background: `linear-gradient(${glossAngle.toFixed(1)}deg, transparent ${
-                glossPosition - 24
-              }%, rgba(255,255,255,0.24) ${glossPosition}%, rgba(255,255,255,0.06) ${
-                glossPosition + 12
-              }%, transparent ${glossPosition + 28}%)`,
+              transform: glossTransform,
+              background: `linear-gradient(${baseGlossAngle}deg, transparent 24%, rgba(255,255,255,0.24) 48%, rgba(255,255,255,0.06) 60%, transparent 76%)`,
             }}
           />
         ) : null}
