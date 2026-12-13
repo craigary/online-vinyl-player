@@ -5,6 +5,10 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
   {
+    date: '2026-12-14',
+    items: ['新增李志在日本发行的 4 张专辑。', '优化专辑详情页样式细节。'],
+  },
+  {
     date: '2026-12-12',
     items: [
       '新增冬季飘雪与积雪效果。',

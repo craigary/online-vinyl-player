@@ -3,7 +3,7 @@ import { isToastActive, showToast } from '#/lib/toast'
 
 const VERSION_ENDPOINT = '/version.json'
 const STARTUP_CHECK_DELAY_MS = 1000
-const CHECK_INTERVAL_MS = 15 * 60 * 1000
+const CHECK_INTERVAL_MS = 10 * 60 * 1000
 const APP_UPDATE_TOAST_ID = 'app-update'
 
 let lastCheckedAt = 0
