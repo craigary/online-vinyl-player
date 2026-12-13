@@ -824,7 +824,7 @@ function AlbumDetailPage() {
         </section>
 
         {/* Right (landscape) / Bottom (portrait): Album Meta + Tracklist */}
-        <section className="flex w-full min-w-0 flex-1 flex-col landscape:max-h-[74dvh] landscape:overflow-hidden">
+        <section className="flex w-full min-w-0 flex-1 flex-col landscape:max-h-[62dvh] landscape:overflow-hidden">
           <header className="mb-5 shrink-0 px-2.5 text-center landscape:mb-4 landscape:pt-2 landscape:pr-4.5 landscape:text-left">
             <div
               className="album-reveal flex flex-col items-center gap-1.5 landscape:flex-row landscape:items-baseline landscape:justify-between landscape:gap-4"
@@ -832,7 +832,7 @@ function AlbumDetailPage() {
               style={revealDelay(0)}
             >
               <h1
-                className="font-album-title text-xl tracking-tight focus:outline-none landscape:text-2xl"
+                className="font-album-title text-xl tracking-tight text-balance focus:outline-none landscape:text-2xl"
                 ref={headingRef}
                 tabIndex={-1}
               >

@@ -105,7 +105,7 @@ export function AlbumFallbackCover({ album, artistName }: { album: Album; artist
         <p className="text-xs font-medium tracking-wider uppercase" style={{ color: mutedColor }}>
           {artistName}
         </p>
-        <h2 className="font-album-title mt-1 line-clamp-3 text-xl leading-tight tracking-tight">
+        <h2 className="font-album-title mt-1 line-clamp-3 text-xl leading-tight tracking-tight text-balance">
           {album.title}
         </h2>
       </div>
@@ -570,7 +570,7 @@ export const VinylSleeveBox = memo(function VinylSleeveBox({
         {shadeStrength > 0.01 ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-[35%] mix-blend-screen"
+            className="pointer-events-none absolute inset-[-35%] mix-blend-screen"
             ref={glossRef}
             style={{
               opacity: shadeStrength,

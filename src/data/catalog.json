@@ -2875,6 +2875,793 @@
           "lyricsKey": "2018 - 李志、电声与管弦乐II/09 这个世界会好吗 (相信未来版).lrc"
         }
       ]
+    },
+    {
+      "slug": "best-selection-songs-2004-2018-vol-1",
+      "title": "Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの？」",
+      "releaseDate": "2019-04-01",
+      "description": "李志（リージー）の「Best Selection Songs 2004-2018（２枚組ベスト選曲集）」は、 PANDA RECORDが中国の大手メジャー音楽会社のTaihe Music Group（太合音乐集团）とライセンス販売契約を締結し、日本国内で独占販売します。このアルバムは、李志（リージー）が2004年のデビューから14年間でリリースしたアルバムから10曲を厳選した２枚組のベスト選曲集となっています。Disk1にはスタジオ録音版、Disk2には同じ楽曲のライブ録音版を収録し、日本でのリマスタリングによって、鮮やかな高音質で蘇りました。このベスト選曲集は、日本国内でしか購入できない貴重なアルバムとなっています。",
+      "cover": {
+        "key": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/cover.jpg",
+        "ogKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/cover.jpg"
+      },
+      "theme": {
+        "dominant": "#f8f8f8",
+        "accent": "#b88818",
+        "isDark": false
+      },
+      "vinyl": {
+        "variant": "classic-black",
+        "discColor": "#141414"
+      },
+      "tracks": [
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-01",
+          "trackNumber": 1,
+          "discNumber": 1,
+          "title": "黒い封筒 (黑色信封)",
+          "duration": 284.6,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-01 黒い封筒.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-01 黒い封筒.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-02",
+          "trackNumber": 2,
+          "discNumber": 1,
+          "title": "晩春の南方都市 (春末的南方城市)",
+          "duration": 248.8,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-02 晩春の南方都市.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-02 晩春の南方都市.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-03",
+          "trackNumber": 3,
+          "discNumber": 1,
+          "title": "君と (和你在一起)",
+          "duration": 255.0,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-03 君と.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-03 君と.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-04",
+          "trackNumber": 4,
+          "discNumber": 1,
+          "title": "青い空 (苍井空)",
+          "duration": 262.3,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-04 青い空.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-04 青い空.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-05",
+          "trackNumber": 5,
+          "discNumber": 1,
+          "title": "天空の城 (天空之城)",
+          "duration": 225.5,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-05 天空の城.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-05 天空の城.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-06",
+          "trackNumber": 6,
+          "discNumber": 1,
+          "title": "壁のヒマワリ (墙上的向日葵)",
+          "duration": 298.2,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-06 壁のヒマワリ.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-06 壁のヒマワリ.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-07",
+          "trackNumber": 7,
+          "discNumber": 1,
+          "title": "鄭州の記憶 (关于郑州的记忆)",
+          "duration": 230.2,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-07 鄭州の記憶.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-07 鄭州の記憶.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-08",
+          "trackNumber": 8,
+          "discNumber": 1,
+          "title": "山陰路の夏 (山阴路的夏天)",
+          "duration": 280.0,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-08 山陰路の夏.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-08 山陰路の夏.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-09",
+          "trackNumber": 9,
+          "discNumber": 1,
+          "title": "杭州",
+          "duration": 241.2,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-09 杭州.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-09 杭州.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-1-10",
+          "trackNumber": 10,
+          "discNumber": 1,
+          "title": "この世界に未来はあるの？ (这个世界会好吗)",
+          "duration": 242.5,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-10 この世界に未来はあるの？.m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/1-10 この世界に未来はあるの？.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-01",
+          "trackNumber": 1,
+          "discNumber": 2,
+          "title": "黒い封筒 (黑色信封 / 2015 Live)",
+          "duration": 294.2,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-01 黒い封筒 (2015 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-01 黒い封筒 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-02",
+          "trackNumber": 2,
+          "discNumber": 2,
+          "title": "晩春の南方都市 (春末的南方城市 / 2015 Live)",
+          "duration": 250.7,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-02 晩春の南方都市 (2015 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-02 晩春の南方都市 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-03",
+          "trackNumber": 3,
+          "discNumber": 2,
+          "title": "君と (和你在一起 / 2015 Live)",
+          "duration": 282.5,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-03 君と (2015 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-03 君と (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-04",
+          "trackNumber": 4,
+          "discNumber": 2,
+          "title": "青い空 (苍井空 / 2015 Live)",
+          "duration": 310.6,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-04 青い空 (2015 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-04 青い空 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-05",
+          "trackNumber": 5,
+          "discNumber": 2,
+          "title": "天空の城 (天空之城 / 2017 Live)",
+          "duration": 294.3,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-05 天空の城 (2017 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-05 天空の城 (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-06",
+          "trackNumber": 6,
+          "discNumber": 2,
+          "title": "壁のヒマワリ (墙上的向日葵 / 2014 Live)",
+          "duration": 470.7,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-06 壁のヒマワリ (2014 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-06 壁のヒマワリ (2014 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-07",
+          "trackNumber": 7,
+          "discNumber": 2,
+          "title": "鄭州の記憶 (关于郑州的记忆 / 2018 Live)",
+          "duration": 363.1,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-07 鄭州の記憶 (2018 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-07 鄭州の記憶 (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-08",
+          "trackNumber": 8,
+          "discNumber": 2,
+          "title": "山陰路の夏 (山阴路的夏天 / 2014 Live)",
+          "duration": 341.0,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-08 山陰路の夏 (2014 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-08 山陰路の夏 (2014 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-09",
+          "trackNumber": 9,
+          "discNumber": 2,
+          "title": "杭州 (2015 Live)",
+          "duration": 250.6,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-09 杭州 (2015 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-09 杭州 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-1-2-10",
+          "trackNumber": 10,
+          "discNumber": 2,
+          "title": "この世界に未来はあるの？ (这个世界会好吗 / 2018 Live)",
+          "duration": 374.4,
+          "audioKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-10 この世界に未来はあるの？ (2018 Live).m4a",
+          "lyricsKey": "2019 - Best Selection Songs 2004-2018 (Vol.1)「ママ、この世界に未来はあるの ？」/2-10 この世界に未来はあるの？ (2018 Live).lrc"
+        }
+      ]
+    },
+    {
+      "slug": "best-selection-songs-2004-2018-vol-2",
+      "title": "Best Selection Songs 2004-2018 (Vol.2)「バラード」",
+      "releaseDate": "2020-05-27",
+      "description": "李志の人気楽曲とそのライブ音源を収録した「Best Selection Songs 2004-2018」の第二弾 「Ballads(叙事歌)」の発売が決定。Disk1にはスタジオ録音版、Disk2には同楽曲のライブ録音版を 収録、最新リマスタリングによって、鮮やかな高音質で蘇りました。",
+      "cover": {
+        "key": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/cover.jpg",
+        "ogKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/cover.jpg"
+      },
+      "theme": {
+        "dominant": "#f8d8a8",
+        "accent": "#f8d8a8",
+        "isDark": false
+      },
+      "vinyl": {
+        "variant": "classic-black",
+        "discColor": "#141414"
+      },
+      "tracks": [
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-01",
+          "trackNumber": 1,
+          "discNumber": 1,
+          "title": "禁じられた遊び (被禁忌的游戏)",
+          "duration": 376.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-01 禁じられた遊び.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-01 禁じられた遊び.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-02",
+          "trackNumber": 2,
+          "discNumber": 1,
+          "title": "ゴッホ (梵高先生)",
+          "duration": 251.4,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-02 ゴッホ.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-02 ゴッホ.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-03",
+          "trackNumber": 3,
+          "discNumber": 1,
+          "title": "ママ (妈妈)",
+          "duration": 245.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-03 ママ.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-03 ママ.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-04",
+          "trackNumber": 4,
+          "discNumber": 1,
+          "title": "結婚 feat. 老狼 & 万晓利 (结婚)",
+          "artist": ["李志", "老狼", "万晓利"],
+          "duration": 354.6,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-04 結婚.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-04 結婚.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-05",
+          "trackNumber": 5,
+          "discNumber": 1,
+          "title": "鉛筆 (铅笔)",
+          "duration": 275.4,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-05 鉛筆.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-05 鉛筆.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-06",
+          "trackNumber": 6,
+          "discNumber": 1,
+          "title": "探しもの (寻找)",
+          "duration": 227.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-06 探しもの.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-06 探しもの.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-07",
+          "trackNumber": 7,
+          "discNumber": 1,
+          "title": "門 (门)",
+          "duration": 387.8,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-07 門.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-07 門.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-08",
+          "trackNumber": 8,
+          "discNumber": 1,
+          "title": "雨 (下雨)",
+          "duration": 309.0,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-08 雨.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-08 雨.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-09",
+          "trackNumber": 9,
+          "discNumber": 1,
+          "title": "見える (看见)",
+          "duration": 253.0,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-09 見える.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-09 見える.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-10",
+          "trackNumber": 10,
+          "discNumber": 1,
+          "title": "熱河 (热河)",
+          "duration": 405.3,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-10 熱河.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-10 熱河.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-11",
+          "trackNumber": 11,
+          "discNumber": 1,
+          "title": "死人",
+          "duration": 289.7,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-11 死人.m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-11 死人.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-1-12",
+          "trackNumber": 12,
+          "discNumber": 1,
+          "title": "あなたが北京を去ってから、僕に話しかける人はいない (你离开了南京，从此没有人和我说话)",
+          "duration": 79.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/1-12 あなたが北京を去ってから、僕に話しかける人はいない.m4a",
+          "lyricsKey": null
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-01",
+          "trackNumber": 1,
+          "discNumber": 2,
+          "title": "禁じられた遊び (被禁忌的游戏 / 2019 Live)",
+          "duration": 334.7,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-01 禁じられた遊び (2019 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-01 禁じられた遊び (2019 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-02",
+          "trackNumber": 2,
+          "discNumber": 2,
+          "title": "ゴッホ (梵高先生 / 2015 Live)",
+          "duration": 167.0,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-02 ゴッホ (2015 Live).m4a",
+          "lyricsKey": null
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-03",
+          "trackNumber": 3,
+          "discNumber": 2,
+          "title": "ママ (妈妈 / 2015 Live)",
+          "duration": 300.4,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-03 ママ (2015 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-03 ママ (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-04",
+          "trackNumber": 4,
+          "discNumber": 2,
+          "title": "結婚 (结婚 / 2009 Live)",
+          "duration": 267.3,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-04 結婚 (2009 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-04 結婚 (2009 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-05",
+          "trackNumber": 5,
+          "discNumber": 2,
+          "title": "鉛筆 (铅笔 / 2017 Live)",
+          "duration": 314.2,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-05 鉛筆 (2017 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-05 鉛筆 (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-06",
+          "trackNumber": 6,
+          "discNumber": 2,
+          "title": "探しもの (寻找 / 2018 Live)",
+          "duration": 261.6,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-06 探しもの (2018 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-06 探しもの (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-07",
+          "trackNumber": 7,
+          "discNumber": 2,
+          "title": "門 (门 / 2017 Live)",
+          "duration": 404.4,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-07 門 (2017 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-07 門 (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-08",
+          "trackNumber": 8,
+          "discNumber": 2,
+          "title": "雨 (下雨 / 2015 Live)",
+          "duration": 279.6,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-08 雨 (2015 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-08 雨 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-09",
+          "trackNumber": 9,
+          "discNumber": 2,
+          "title": "見える (看见 / 2018 Live)",
+          "duration": 235.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-09 見える (2018 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-09 見える (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-10",
+          "trackNumber": 10,
+          "discNumber": 2,
+          "title": "熱河 (热河 / 2018 Live)",
+          "duration": 478.3,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-10 熱河 (2018 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-10 熱河 (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-11",
+          "trackNumber": 11,
+          "discNumber": 2,
+          "title": "死人 (2018 Live)",
+          "duration": 251.1,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-11 死人 (2018 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-11 死人 (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-2-2-12",
+          "trackNumber": 12,
+          "discNumber": 2,
+          "title": "あなたが北京を去ってから、僕に話しかける人はいない (你离开了南京，从此没有人和我说话 / 2015 Live)",
+          "duration": 125.7,
+          "audioKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-12 あなたが北京を去ってから、僕に話しかける人はいない (2015 Live).m4a",
+          "lyricsKey": "2020 - Best Selection Songs 2004-2018 (Vol.2)「バラード」/2-12 あなたが北京を去ってから、僕に話しかける人はいない (2015 Live).lrc"
+        }
+      ]
+    },
+    {
+      "slug": "best-selection-songs-2004-2018-vol-3",
+      "title": "Best Selection Songs 2004-2018 (Vol.3)「倒影」",
+      "releaseDate": "2021-12-24",
+      "description": "中国の現代ロック史にその名を刻む李志。2004年のデビューから2018年までの14年間にリリースした全20枚のアルバムから10曲を厳選した2枚組の豪華ベスト盤の第三弾。Disk1はスタジオ録音版、Disk2にライブ録音版を収録。",
+      "cover": {
+        "key": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/cover.jpg",
+        "ogKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/cover.jpg"
+      },
+      "theme": {
+        "dominant": "#f8f8f8",
+        "accent": "#f8f8f8",
+        "isDark": false
+      },
+      "vinyl": {
+        "variant": "classic-black",
+        "discColor": "#141414"
+      },
+      "tracks": [
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-01",
+          "trackNumber": 1,
+          "discNumber": 1,
+          "title": "カフカ (卡夫卡)",
+          "duration": 178.7,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-01 カフカ.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-01 カフカ.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-02",
+          "trackNumber": 2,
+          "discNumber": 1,
+          "title": "董卓瑶",
+          "duration": 198.3,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-02 董卓瑶.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-02 董卓瑶.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-03",
+          "trackNumber": 3,
+          "discNumber": 1,
+          "title": "翁慶年の6ポンド (翁庆年的六英镑)",
+          "duration": 252.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-03 翁慶年の6ポンド.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-03 翁慶年の6ポンド.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-04",
+          "trackNumber": 4,
+          "discNumber": 1,
+          "title": "愛 (爱)",
+          "duration": 202.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-04 愛.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-04 愛.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-05",
+          "trackNumber": 5,
+          "discNumber": 1,
+          "title": "突然 (忽然)",
+          "duration": 127.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-05 突然.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-05 突然.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-06",
+          "trackNumber": 6,
+          "discNumber": 1,
+          "title": "果て (尽头)",
+          "duration": 275.4,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-06 果て.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-06 果て.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-07",
+          "trackNumber": 7,
+          "discNumber": 1,
+          "title": "象 (大象)",
+          "duration": 327.7,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-07 象.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-07 象.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-08",
+          "trackNumber": 8,
+          "discNumber": 1,
+          "title": "定西",
+          "duration": 297.9,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-08 定西.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-08 定西.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-09",
+          "trackNumber": 9,
+          "discNumber": 1,
+          "title": "ある夜 (一个夜晚)",
+          "duration": 282.7,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-09 ある夜.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-09 ある夜.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-1-10",
+          "trackNumber": 10,
+          "discNumber": 1,
+          "title": "反射 (倒影)",
+          "duration": 184.7,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-10 反射.m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/1-10 反射.lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-01",
+          "trackNumber": 1,
+          "discNumber": 2,
+          "title": "カフカ (卡夫卡 / 2016 Live“动静”)",
+          "duration": 278.8,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-01 カフカ (2016 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-01 カフカ (2016 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-02",
+          "trackNumber": 2,
+          "discNumber": 2,
+          "title": "董卓瑶 (2015 Live“看见”)",
+          "duration": 281.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-02 董卓瑶 (2015 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-02 董卓瑶 (2015 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-03",
+          "trackNumber": 3,
+          "discNumber": 2,
+          "title": "翁慶年の6ポンド (翁庆年的六英镑 / 2018 Live“爵士乐与不插电”)",
+          "duration": 408.0,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-03 翁慶年の6ポンド (2018 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-03 翁慶年の6ポンド (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-04",
+          "trackNumber": 4,
+          "discNumber": 2,
+          "title": "愛 (爱 / 2018 Live“爵士乐与不插电”)",
+          "duration": 279.2,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-04 愛 (2018 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-04 愛 (2018 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-05",
+          "trackNumber": 5,
+          "discNumber": 2,
+          "title": "突然 (忽然 / 2016 Live“动静”)",
+          "duration": 265.4,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-05 突然 (2016 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-05 突然 (2016 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-06",
+          "trackNumber": 6,
+          "discNumber": 2,
+          "title": "果て (尽头 / 2017 Live“电声与管弦乐”)",
+          "duration": 260.6,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-06 果て (2017 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-06 果て (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-07",
+          "trackNumber": 7,
+          "discNumber": 2,
+          "title": "象 (大象 / 2017 Live“电声与管弦乐”)",
+          "duration": 411.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-07 象 (2017 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-07 象 (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-08",
+          "trackNumber": 8,
+          "discNumber": 2,
+          "title": "定西 (2017 Live“电声与管弦乐”)",
+          "duration": 365.7,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-08 定西 (2017 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-08 定西 (2017 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-09",
+          "trackNumber": 9,
+          "discNumber": 2,
+          "title": "ある夜 (一个夜晚 / 2019 Live“洗心革面”)",
+          "duration": 433.5,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-09 ある夜 (2019 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-09 ある夜 (2019 Live).lrc"
+        },
+        {
+          "id": "best-selection-songs-2004-2018-vol-3-2-10",
+          "trackNumber": 10,
+          "discNumber": 2,
+          "title": "反射 (倒影 / 2019 Live“洗心革面”)",
+          "duration": 300.2,
+          "audioKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-10 反射 (2019 Live).m4a",
+          "lyricsKey": "2021 - Best Selection Songs 2004-2018 (Vol.3)「倒影」/2-10 反射 (2019 Live).lrc"
+        }
+      ]
+    },
+    {
+      "slug": "three-missing-one-japan-tour-2024-in-tokyo",
+      "title": "THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo",
+      "releaseDate": "2025-06-13",
+      "description": "中国で最もチケットが取りにくいアーティストの一人、リージー。突然表舞台から姿が消えてから約6年ぶりとなる公演を2024年4月から日本で敢行。日本の主要5都市（大阪・名古屋・福岡・仙台・東京）でツアーを行った初めての中国アーティストとなり、チケットも全て完売。伝説となったツアー最終日（5月2日）の東京ガーデンシアターでの公演を高音質でライブレコーディングした当アルバムは、貴重な記録になるだろう。",
+      "cover": {
+        "key": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/cover.jpg",
+        "ogKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/cover.jpg"
+      },
+      "theme": {
+        "dominant": "#080808",
+        "accent": "#080808",
+        "isDark": true
+      },
+      "vinyl": {
+        "variant": "classic-black",
+        "discColor": "#141414"
+      },
+      "tracks": [
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-01",
+          "trackNumber": 1,
+          "discNumber": 1,
+          "title": "关于郑州的记忆+董卓谣+春末南方的城市",
+          "duration": 908.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/01 关于郑州的记忆+董卓谣+春末南方的城市（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/01 关于郑州的记忆+董卓谣+春末南方的城市（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-02",
+          "trackNumber": 2,
+          "discNumber": 1,
+          "title": "苍井空",
+          "duration": 317.2,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/02 苍井空（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/02 苍井空（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-03",
+          "trackNumber": 3,
+          "discNumber": 1,
+          "title": "倒影",
+          "duration": 297.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/03 倒影（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/03 倒影（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-04",
+          "trackNumber": 4,
+          "discNumber": 1,
+          "title": "黑色信封",
+          "duration": 322.6,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/04 黑色信封（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/04 黑色信封（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-05",
+          "trackNumber": 5,
+          "discNumber": 1,
+          "title": "和你在一起",
+          "duration": 277.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/05 和你在一起（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/05 和你在一起（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-06",
+          "trackNumber": 6,
+          "discNumber": 1,
+          "title": "天空之城",
+          "duration": 229.2,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/06 天空之城（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/06 天空之城（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-07",
+          "trackNumber": 7,
+          "discNumber": 1,
+          "title": "鸵鸟+墙上的向日葵+鼠说",
+          "duration": 1446.0,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/07 鸵鸟+墙上的向日葵+鼠说（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/07 鸵鸟+墙上的向日葵+鼠说（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-1-08",
+          "trackNumber": 8,
+          "discNumber": 1,
+          "title": "这个世界会好吗",
+          "duration": 317.3,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/08 这个世界会好吗（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/08 这个世界会好吗（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-01",
+          "trackNumber": 1,
+          "discNumber": 2,
+          "title": "梵高先生",
+          "duration": 318.4,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/09 梵高先生（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/09 梵高先生（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-02",
+          "trackNumber": 2,
+          "discNumber": 2,
+          "title": "被禁忌的游戏+定西+一个夜晚",
+          "duration": 1116.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/10 被禁忌的游戏+定西+一个夜晚（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/10 被禁忌的游戏+定西+一个夜晚（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-03",
+          "trackNumber": 3,
+          "discNumber": 2,
+          "title": "大象+门+来了+热河",
+          "duration": 1742.1,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/11 大象+门+来了+热河（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/11 大象+门+来了+热河（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-04",
+          "trackNumber": 4,
+          "discNumber": 2,
+          "title": "寻找+忽然",
+          "duration": 484.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/12 寻找+忽然（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/12 寻找+忽然（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-05",
+          "trackNumber": 5,
+          "discNumber": 2,
+          "title": "山阴路的夏天",
+          "duration": 381.8,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/13 山阴路的夏天（2024 In Tokyo live）.m4a",
+          "lyricsKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/13 山阴路的夏天（2024 In Tokyo live）.lrc"
+        },
+        {
+          "id": "three-missing-one-japan-tour-2024-in-tokyo-2-06",
+          "trackNumber": 6,
+          "discNumber": 2,
+          "title": "你离开了南京，从此没有人和我说话",
+          "duration": 177.9,
+          "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/14 你离开了南京，从此没有人和我说话（2024 In Tokyo live）.m4a",
+          "lyricsKey": null
+        }
+      ]
     }
   ]
 }

@@ -5,6 +5,8 @@ import path from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 import satori, { type SatoriOptions } from 'satori'
 
+import { CHILL_CODEPOINT_ALIASES, patchFontCodePointAliases } from './build-font'
+
 interface Track {
   id: string
   trackNumber: number
@@ -222,6 +224,33 @@ function toSvgDataUri(svgContent: string): string {
   return `data:image/svg+xml;base64,${Buffer.from(svgContent, 'utf8').toString('base64')}`
 }
 
+function detectImageMime(buffer: Buffer, fallbackExt: string): string {
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'image/png'
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'image/webp'
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  return fallbackExt === '.png'
+    ? 'image/png'
+    : fallbackExt === '.webp'
+      ? 'image/webp'
+      : 'image/jpeg'
+}
+
 async function fetchCoverDataUri(mediaBaseUrl: string, coverKey: string): Promise<string> {
   const keyHash = createHash('sha256').update(coverKey).digest('hex').slice(0, 16)
   const ext = path.extname(coverKey).toLowerCase() || '.jpg'
@@ -241,7 +270,7 @@ async function fetchCoverDataUri(mediaBaseUrl: string, coverKey: string): Promis
     await writeFile(cachedPath, buffer)
   }
 
-  const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
+  const mime = detectImageMime(buffer, ext)
   return `data:${mime};base64,${buffer.toString('base64')}`
 }
 
@@ -584,7 +613,7 @@ async function main() {
     )
   }
 
-  const [catalogRaw, chillFont, honorRegular, honorMedium, lizhiIconSvg, brandLogoSvg] =
+  const [catalogRaw, chillFontRaw, honorRegular, honorMedium, lizhiIconSvg, brandLogoSvg] =
     await Promise.all([
       readFile(CATALOG_PATH, 'utf8'),
       readFile(path.join(FONTS_DIR, 'ChillJinshuSongTCWideExtraBold.otf')),
@@ -593,6 +622,7 @@ async function main() {
       readFile(path.join(ASSETS_DIR, 'lizhi-icon.svg'), 'utf8'),
       readFile(path.join(ASSETS_DIR, 'og-brand-logo.svg'), 'utf8'),
     ])
+  const chillFont = patchFontCodePointAliases(chillFontRaw, CHILL_CODEPOINT_ALIASES)
 
   const catalog = JSON.parse(catalogRaw) as Catalog
   const siteName = `${catalog.artist.name} FM`
