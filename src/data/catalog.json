@@ -2426,8 +2426,8 @@
     {
       "slug": "ying-tian-da-jie",
       "title": "在每一條傷心的應天大街上",
-      "releaseDate": "2016-11-20",
-      "description": "李志2016年新专辑。是李志以独立音乐人身份制作发行的第九张录音室专辑。\n词曲：李志\n编曲：李志乐队\n吉他：袁铮、赵永庆\n贝斯：张雯\n键盘：李天雄\n鼓：余赣宁\n打击乐：魏星\n口琴：陈岍\n和声：朱格乐、阿玛尼、张怡然\n\n\n录音师：张俊\n混音师／母带工程：姜北生\n录音棚／混音棚：S.A.G\n\n\n特别感谢\n《彩色派对》与《一个夜晚》小号演奏：史立（万能青年旅店）\n《克兰河》口白：Sembat、Aray\n\n—\n\n《在每一條傷心的應天大街上》是李志以獨立音樂人身份製作發行的第九張錄音室專輯。實體專輯於2016年12月底在臺灣全球首發，這是李志首次在臺灣地區發行實體專輯。",
+      "releaseDate": "2016-12-16",
+      "description": "《在每一條傷心的應天大街上》是李志以獨立音樂人身份製作發行的第九張錄音室專輯。實體專輯於2016年12月底在臺灣全球首發，這是李志首次在臺灣地區發行實體專輯。",
       "cover": {
         "key": "2016 - 在每一條傷心的應天大街上/cover.jpg",
         "ogKey": "2016 - 在每一條傷心的應天大街上/cover.jpg"
@@ -2446,28 +2446,28 @@
           "id": "ying-tian-da-jie-1-01",
           "trackNumber": 1,
           "discNumber": 1,
-          "title": "在每一条伤心的应天大街上",
+          "title": "在每一條傷心的應天大街上",
           "duration": 429.8,
-          "audioKey": "2016 - 在每一條傷心的應天大街上/01 在每一条伤心的应天大街上.m4a",
+          "audioKey": "2016 - 在每一條傷心的應天大街上/01 在每一條傷心的應天大街上.m4a",
           "lyricsKey": null
         },
         {
           "id": "ying-tian-da-jie-1-02",
           "trackNumber": 2,
           "discNumber": 1,
-          "title": "一头偶像",
+          "title": "一頭偶像",
           "duration": 222.7,
-          "audioKey": "2016 - 在每一條傷心的應天大街上/02 一头偶像.m4a",
-          "lyricsKey": "2016 - 在每一條傷心的應天大街上/02 一头偶像.lrc"
+          "audioKey": "2016 - 在每一條傷心的應天大街上/02 一頭偶像.m4a",
+          "lyricsKey": "2016 - 在每一條傷心的應天大街上/02 一頭偶像.lrc"
         },
         {
           "id": "ying-tian-da-jie-1-03",
           "trackNumber": 3,
           "discNumber": 1,
-          "title": "克兰河",
+          "title": "克蘭河",
           "duration": 360.4,
-          "audioKey": "2016 - 在每一條傷心的應天大街上/03 克兰河.m4a",
-          "lyricsKey": "2016 - 在每一條傷心的應天大街上/03 克兰河.lrc"
+          "audioKey": "2016 - 在每一條傷心的應天大街上/03 克蘭河.m4a",
+          "lyricsKey": "2016 - 在每一條傷心的應天大街上/03 克蘭河.lrc"
         },
         {
           "id": "ying-tian-da-jie-1-04",
@@ -2482,10 +2482,10 @@
           "id": "ying-tian-da-jie-1-05",
           "trackNumber": 5,
           "discNumber": 1,
-          "title": "一个夜晚",
+          "title": "一個夜晚",
           "duration": 281.6,
-          "audioKey": "2016 - 在每一條傷心的應天大街上/05 一个夜晚.m4a",
-          "lyricsKey": "2016 - 在每一條傷心的應天大街上/05 一个夜晚.lrc"
+          "audioKey": "2016 - 在每一條傷心的應天大街上/05 一個夜晚.m4a",
+          "lyricsKey": "2016 - 在每一條傷心的應天大街上/05 一個夜晚.lrc"
         },
         {
           "id": "ying-tian-da-jie-1-06",
@@ -2500,10 +2500,10 @@
           "id": "ying-tian-da-jie-1-07",
           "trackNumber": 7,
           "discNumber": 1,
-          "title": "彩色派对",
+          "title": "彩色派對",
           "duration": 209,
-          "audioKey": "2016 - 在每一條傷心的應天大街上/07 彩色派对.m4a",
-          "lyricsKey": "2016 - 在每一條傷心的應天大街上/07 彩色派对.lrc"
+          "audioKey": "2016 - 在每一條傷心的應天大街上/07 彩色派對.m4a",
+          "lyricsKey": "2016 - 在每一條傷心的應天大街上/07 彩色派對.lrc"
         },
         {
           "id": "ying-tian-da-jie-1-08",
@@ -2513,6 +2513,15 @@
           "duration": 267.5,
           "audioKey": "2016 - 在每一條傷心的應天大街上/08 你好明天.m4a",
           "lyricsKey": "2016 - 在每一條傷心的應天大街上/08 你好明天.lrc"
+        },
+        {
+          "id": "ying-tian-da-jie-1-09",
+          "trackNumber": 9,
+          "discNumber": 1,
+          "title": "地方(現場版)",
+          "duration": 361.2,
+          "audioKey": "2016 - 在每一條傷心的應天大街上/09 地方(現場版).m4a",
+          "lyricsKey": "2016 - 在每一條傷心的應天大街上/09 地方(現場版).lrc"
         }
       ]
     },
@@ -3660,6 +3669,108 @@
           "duration": 177.9,
           "audioKey": "2024 - THREE MISSING ONE (叁缺壹) JAPAN Tour 2024 in Tokyo/14 你离开了南京，从此没有人和我说话（2024 In Tokyo live）.m4a",
           "lyricsKey": null
+        }
+      ]
+    },
+    {
+      "slug": "three-missing-one-tour-in-kuala-lumpur-2025",
+      "title": "2025叁缺壹巡演吉隆坡站 現場錄音專輯",
+      "releaseDate": "2026-10-16",
+      "description": "2025年11月，李志帶領全新樂隊編制開啟叁缺壹巡演吉隆坡站。此次演出以重新建構的現場編制呈現作品，並集結國內最頂尖的樂手共同登臺，在熟悉的歌曲中加入更豐富、更具現場張力的音樂表達。\n本張CD收錄2025叁缺壹巡演吉隆坡站演出中的精選曲目。精選11首曲目全部重新編曲演繹，當日現場的呼吸、情緒與互動，都跟隨音樂被保留下來。\n這組精選曲目，是完整演出中的一部分，也是屬於吉隆坡那一晚的聲音切片。無論你是否曾經站在叁缺壹的現場，都可以透過這張CD，再次回到2025的那個夜晚。",
+      "cover": {
+        "key": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/cover.jpg",
+        "ogKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/cover.jpg"
+      },
+      "theme": {
+        "dominant": "#8a333a",
+        "accent": "#a8242b",
+        "isDark": true
+      },
+      "vinyl": {
+        "variant": "classic-black",
+        "discColor": "#141414"
+      },
+      "tracks": [
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-01",
+          "trackNumber": 1,
+          "discNumber": 1,
+          "title": "前奏+黑色信封+定西",
+          "duration": 1007.8,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/01 前奏+黑色信封+定西.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/01 前奏+黑色信封+定西.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-02",
+          "trackNumber": 2,
+          "discNumber": 1,
+          "title": "春末的南方城市",
+          "duration": 295.0,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/02 春末的南方城市.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/02 春末的南方城市.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-03",
+          "trackNumber": 3,
+          "discNumber": 1,
+          "title": "秋天的老狼",
+          "duration": 256.5,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/03 秋天的老狼.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/03 秋天的老狼.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-04",
+          "trackNumber": 4,
+          "discNumber": 1,
+          "title": "鉛筆",
+          "duration": 310.2,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/04 鉛筆.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/04 鉛筆.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-05",
+          "trackNumber": 5,
+          "discNumber": 1,
+          "title": "鼠說",
+          "duration": 336.0,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/05 鼠說.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/05 鼠說.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-06",
+          "trackNumber": 6,
+          "discNumber": 1,
+          "title": "翁慶年的六英鎊",
+          "duration": 288.9,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/06 翁慶年的六英鎊.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/06 翁慶年的六英鎊.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-07",
+          "trackNumber": 7,
+          "discNumber": 1,
+          "title": "梵高先生",
+          "duration": 335.3,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/07 梵高先生.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/07 梵高先生.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-08",
+          "trackNumber": 8,
+          "discNumber": 1,
+          "title": "倒影",
+          "duration": 245.9,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/08 倒影.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/08 倒影.lrc"
+        },
+        {
+          "id": "three-missing-one-tour-in-kuala-lumpur-2025-1-09",
+          "trackNumber": 9,
+          "discNumber": 1,
+          "title": "下雨",
+          "duration": 346.0,
+          "audioKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/09 下雨.m4a",
+          "lyricsKey": "2026 - 李志 2025叁缺壹巡演吉隆玻站 現場錄音專輯/09 下雨.lrc"
         }
       ]
     }

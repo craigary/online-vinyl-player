@@ -91,6 +91,9 @@ function getDragSpacing(orientation: 'landscape' | 'portrait', slotSpacing: numb
     : Math.max(64, slotSpacing * 0.78)
 }
 
+const WHEEL_SNAP_DELAY_MS = 180
+const ACTIVE_INDEX_THROTTLE_MS = 140
+
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 let hasClientHydrated = false
 
@@ -100,6 +103,8 @@ export function CoverflowStage() {
   const { isDark, resolvedScheme } = useColorScheme()
   const stageRef = useRef<HTMLDivElement>(null)
   const wheelTimerRef = useRef<number | null>(null)
+  const isWheelScrollingRef = useRef(false)
+  const lastActiveIndexSyncTimeRef = useRef(0)
   const wheelRafIdRef = useRef<number>(0)
   const lastDragDistanceRef = useRef(0)
   const pointerStateRef = useRef<{
@@ -217,6 +222,40 @@ export function CoverflowStage() {
     resolvedViewport.height
   )
 
+  const syncActiveIndex = useCallback(
+    (offset: number, force = false) => {
+      const nextActiveIndex = clamp(Math.round(offset), 0, maxIndex)
+      if (nextActiveIndex === activeIndexRef.current) {
+        return
+      }
+      const state = physicsRef.current
+      if (!force) {
+        if (isWheelScrollingRef.current) {
+          return
+        }
+        const isFastMotion = state.isDragging || Math.abs(state.velocity) > 1.2
+        if (
+          isFastMotion &&
+          performance.now() - lastActiveIndexSyncTimeRef.current < ACTIVE_INDEX_THROTTLE_MS
+        ) {
+          return
+        }
+      }
+      lastActiveIndexSyncTimeRef.current = performance.now()
+      activeIndexRef.current = nextActiveIndex
+      setActiveIndex(nextActiveIndex)
+    },
+    [maxIndex]
+  )
+
+  const clearWheelSnapTimer = useCallback(() => {
+    if (wheelTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(wheelTimerRef.current)
+      wheelTimerRef.current = null
+    }
+    isWheelScrollingRef.current = false
+  }, [])
+
   const layoutRef = useRef({
     orientation,
     sleeveSize,
@@ -313,12 +352,8 @@ export function CoverflowStage() {
       })
     }
 
-    const nextActiveIndex = clamp(Math.round(state.offset), 0, maxIndex)
-    if (nextActiveIndex !== activeIndexRef.current) {
-      activeIndexRef.current = nextActiveIndex
-      setActiveIndex(nextActiveIndex)
-    }
-  }, [albums, maxIndex])
+    syncActiveIndex(state.offset)
+  }, [albums, syncActiveIndex])
 
   const scheduleTick = useCallback(() => {
     if (wheelRafIdRef.current !== 0 && typeof window !== 'undefined') {
@@ -701,9 +736,14 @@ export function CoverflowStage() {
       if (wheelTimerRef.current !== null) {
         window.clearTimeout(wheelTimerRef.current)
       }
+      isWheelScrollingRef.current = true
       wheelTimerRef.current = window.setTimeout(() => {
-        snapToIndex(Math.round(physicsRef.current.offset))
-      }, 110)
+        wheelTimerRef.current = null
+        isWheelScrollingRef.current = false
+        const targetIndex = Math.round(physicsRef.current.offset)
+        syncActiveIndex(targetIndex, true)
+        snapToIndex(targetIndex)
+      }, WHEEL_SNAP_DELAY_MS)
     }
 
     el.addEventListener('wheel', handleWheel, { passive: false })
@@ -713,11 +753,17 @@ export function CoverflowStage() {
         window.cancelAnimationFrame(wheelRafIdRef.current)
         wheelRafIdRef.current = 0
       }
-      if (wheelTimerRef.current !== null) {
-        window.clearTimeout(wheelTimerRef.current)
-      }
+      clearWheelSnapTimer()
     }
-  }, [applyFrame, maxIndex, orientation, slotSpacing, snapToIndex])
+  }, [
+    applyFrame,
+    clearWheelSnapTimer,
+    maxIndex,
+    orientation,
+    slotSpacing,
+    snapToIndex,
+    syncActiveIndex,
+  ])
 
   // Keyboard navigation
   useEffect(() => {
@@ -728,22 +774,26 @@ export function CoverflowStage() {
       const currentTarget = physicsRef.current.target ?? Math.round(physicsRef.current.offset)
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
         event.preventDefault()
+        clearWheelSnapTimer()
         snapToIndex(currentTarget + 1)
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
         event.preventDefault()
+        clearWheelSnapTimer()
         snapToIndex(currentTarget - 1)
       } else if (event.key === 'Home') {
         event.preventDefault()
+        clearWheelSnapTimer()
         snapToIndex(0)
       } else if (event.key === 'End') {
         event.preventDefault()
+        clearWheelSnapTimer()
         snapToIndex(maxIndex)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [maxIndex, snapToIndex])
+  }, [clearWheelSnapTimer, maxIndex, snapToIndex])
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (document.querySelector('dialog:modal')) {
@@ -752,6 +802,7 @@ export function CoverflowStage() {
     if (event.button !== 0 && event.pointerType === 'mouse') {
       return
     }
+    clearWheelSnapTimer()
     const coord = orientation === 'landscape' ? event.clientX : event.clientY
     lastDragDistanceRef.current = 0
 
@@ -1145,6 +1196,8 @@ export function CoverflowStage() {
       {/* 3D Perspective Stage (plain relative in-flow so Safari 26 Liquid Glass never clips at top/bottom) */}
       <div
         className={`relative flex h-full w-full items-center justify-center ${
+          !isViewportReady ? 'portrait:opacity-0' : ''
+        } ${
           hasFromPlayerFade
             ? 'transition-[opacity,transform] duration-580 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
             : ''
@@ -1152,7 +1205,7 @@ export function CoverflowStage() {
         style={{
           perspective: `${perspective}px`,
           perspectiveOrigin: '50% 50%',
-          opacity: isViewportReady && isStageEntered ? 1 : 0,
+          opacity: isStageEntered ? undefined : 0,
           transform: hasFromPlayerFade && !isStageEntered ? 'scale(0.94)' : undefined,
         }}
       >
@@ -1271,9 +1324,11 @@ export function CoverflowStage() {
       />
 
       {/* Minimal unobtrusive album index indicator for orientation */}
-      {activeAlbum && isViewportReady ? (
+      {activeAlbum ? (
         <div
           className={`fixed left-1/2 z-20 -translate-x-1/2 ${
+            !isViewportReady ? 'portrait:opacity-0' : ''
+          } ${
             orientation === 'landscape'
               ? 'bottom-5 max-w-[calc(100vw-32px)]'
               : 'top-[max(16px,env(safe-area-inset-top,0px))] max-w-[calc(100vw-140px)]'

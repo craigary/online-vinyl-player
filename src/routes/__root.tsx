@@ -112,18 +112,6 @@ export const Route = createRootRoute({
         },
         {
           rel: 'stylesheet',
-          href: '/fonts/chill-jinshu-song/result.css',
-        },
-        {
-          rel: 'stylesheet',
-          href: '/fonts/honor-sans-cn-regular/result.css',
-        },
-        {
-          rel: 'stylesheet',
-          href: '/fonts/honor-sans-cn-medium/result.css',
-        },
-        {
-          rel: 'stylesheet',
           href: appCss,
         },
       ],
@@ -174,6 +162,32 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <meta content="light dark" name="color-scheme" />
         <meta content="#e4e5e9" data-app-theme-color="true" name="theme-color" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
+        <link
+          data-async-style="true"
+          href="/fonts/chill-jinshu-song/result.css"
+          media="print"
+          rel="stylesheet"
+          suppressHydrationWarning
+        />
+        <link
+          data-async-style="true"
+          href="/fonts/honor-sans-cn-regular/result.css"
+          media="print"
+          rel="stylesheet"
+          suppressHydrationWarning
+        />
+        <link
+          data-async-style="true"
+          href="/fonts/honor-sans-cn-medium/result.css"
+          media="print"
+          rel="stylesheet"
+          suppressHydrationWarning
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `document.querySelectorAll('link[data-async-style]').forEach(function(l){if(l.sheet){l.media='all'}else{l.addEventListener('load',function(){l.media='all'},{once:true})}})`,
+          }}
+        />
         {UMAMI_ENABLED ? (
           <script
             data-host-url={UMAMI_PROXY_HOST_URL}

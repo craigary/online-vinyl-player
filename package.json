@@ -9,7 +9,7 @@
     "dev": "vp dev --port 3000",
     "generate-routes": "vp build",
     "build": "vp build",
-    "generate:og": "vpx scripts/generate-og.ts",
+    "generate:og": "vpx scripts/generate-og.ts --upload",
     "preview": "pnpm run build && vp preview",
     "deploy": "pnpm run build && cf deploy --prebuilt",
     "cf-typegen": "cf workers types",
