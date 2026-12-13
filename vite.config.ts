@@ -16,10 +16,13 @@ const appBuildId =
   (process.env.APP_BUILD_ID ??= `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`)
 
 function buildFontsPlugin(): Plugin {
-  let buildPromise: Promise<void> | null = null
+  let buildPromise: Promise<Record<string, string>> | null = null
   const ensureFonts = () => {
     buildPromise ??= import('./scripts/build-font.ts')
-      .then(({ buildFonts }) => buildFonts())
+      .then(async ({ buildFonts, getFontVersions }) => {
+        await buildFonts()
+        return getFontVersions()
+      })
       .catch((error: unknown) => {
         buildPromise = null
         throw error
@@ -29,11 +32,13 @@ function buildFontsPlugin(): Plugin {
 
   return {
     name: 'build-fonts',
-    async buildStart() {
-      await ensureFonts()
-    },
-    async configureServer() {
-      await ensureFonts()
+    async config() {
+      const fontVersions = await ensureFonts()
+      return {
+        define: {
+          __FONT_VERSIONS__: JSON.stringify(fontVersions),
+        },
+      }
     },
   }
 }

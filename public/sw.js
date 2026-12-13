@@ -54,12 +54,13 @@ self.addEventListener('message', (event) => {
   }
 })
 
-async function handleNavigationRequest(request) {
+async function handleNavigationRequest(event) {
+  const { request } = event
   const cache = await caches.open(CACHE_NAME)
 
   const networkPromise = fetch(request).then((response) => {
     if (response && response.ok) {
-      void cache.put(request, response.clone())
+      event.waitUntil(cache.put(request, response.clone()))
     }
     return response
   })
@@ -84,7 +85,23 @@ async function handleNavigationRequest(request) {
   }
 }
 
-async function handleStaticAssetRequest(request) {
+async function pruneStaleFontCssEntries(cache, requestUrl) {
+  if (!requestUrl.pathname.startsWith('/fonts/') || !requestUrl.pathname.endsWith('/result.css')) {
+    return
+  }
+  const keys = await cache.keys()
+  await Promise.all(
+    keys
+      .filter((req) => {
+        const cachedUrl = new URL(req.url)
+        return cachedUrl.pathname === requestUrl.pathname && cachedUrl.search !== requestUrl.search
+      })
+      .map((req) => cache.delete(req))
+  )
+}
+
+async function handleStaticAssetRequest(event) {
+  const { request } = event
   const cache = await caches.open(CACHE_NAME)
   const cached = await cache.match(request)
   if (cached) {
@@ -92,7 +109,10 @@ async function handleStaticAssetRequest(request) {
   }
   const response = await fetch(request)
   if (response && response.ok) {
-    void cache.put(request, response.clone())
+    const requestUrl = new URL(request.url)
+    event.waitUntil(
+      cache.put(request, response.clone()).then(() => pruneStaleFontCssEntries(cache, requestUrl))
+    )
   }
   return response
 }
@@ -119,11 +139,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigationRequest(request))
+    event.respondWith(handleNavigationRequest(event))
     return
   }
 
   if (isStaticShellAsset(url.pathname)) {
-    event.respondWith(handleStaticAssetRequest(request))
+    event.respondWith(handleStaticAssetRequest(event))
   }
 })

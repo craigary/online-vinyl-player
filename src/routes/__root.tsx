@@ -56,8 +56,7 @@ export const Route = createRootRoute({
         { charSet: 'utf8' },
         {
           name: 'viewport',
-          content:
-            'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
+          content: 'width=device-width, initial-scale=1, viewport-fit=cover',
         },
         { title: siteTitle },
         { name: 'description', content: siteDescription },
@@ -143,16 +142,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         `${url.pathname}${url.search}${url.hash}`
       )
     }
-
-    const preventGestureZoom = (event: Event) => {
-      event.preventDefault()
-    }
-    document.addEventListener('gesturestart', preventGestureZoom, { passive: false })
-    document.addEventListener('gesturechange', preventGestureZoom, { passive: false })
-    return () => {
-      document.removeEventListener('gesturestart', preventGestureZoom)
-      document.removeEventListener('gesturechange', preventGestureZoom)
-    }
   }, [])
 
   return (
@@ -164,21 +153,21 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
         <link
           data-async-style="true"
-          href="/fonts/chill-jinshu-song/result.css"
+          href={`/fonts/chill-jinshu-song/result.css?v=${__FONT_VERSIONS__['chill-jinshu-song']}`}
           media="print"
           rel="stylesheet"
           suppressHydrationWarning
         />
         <link
           data-async-style="true"
-          href="/fonts/honor-sans-cn-regular/result.css"
+          href={`/fonts/honor-sans-cn-regular/result.css?v=${__FONT_VERSIONS__['honor-sans-cn-regular']}`}
           media="print"
           rel="stylesheet"
           suppressHydrationWarning
         />
         <link
           data-async-style="true"
-          href="/fonts/honor-sans-cn-medium/result.css"
+          href={`/fonts/honor-sans-cn-medium/result.css?v=${__FONT_VERSIONS__['honor-sans-cn-medium']}`}
           media="print"
           rel="stylesheet"
           suppressHydrationWarning

@@ -35,6 +35,14 @@ const CHILL_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'chill-jinshu-song')
 const HONOR_REGULAR_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'honor-sans-cn-regular')
 const HONOR_MEDIUM_OUT_DIR = path.join(PUBLIC_FONTS_DIR, 'honor-sans-cn-medium')
 
+export const FONT_DIRS = {
+  'chill-jinshu-song': CHILL_OUT_DIR,
+  'honor-sans-cn-regular': HONOR_REGULAR_OUT_DIR,
+  'honor-sans-cn-medium': HONOR_MEDIUM_OUT_DIR,
+} as const
+
+export type FontVersionMap = Record<keyof typeof FONT_DIRS, string>
+
 const CHILL_UI_TEXTS = ['未放置唱片', '「让我查一下谷歌地图北仑怎么走」《杭州》']
 const MEDIUM_UI_TEXTS = ['播放暂停继续开启体感视差光影未放置唱片回到首页 DISC Disc · 0123456789-']
 
@@ -549,6 +557,21 @@ export async function buildFonts(options?: { force?: boolean }): Promise<void> {
     requestedCodePoints: [...mediumUiCodePoints, ...mediumTitleCodePoints],
     subsets: [...mediumUiSubsets, ...mediumTitleSubsets],
   })
+}
+
+export async function getFontVersions(): Promise<FontVersionMap> {
+  const entries = await Promise.all(
+    (Object.entries(FONT_DIRS) as Array<[keyof typeof FONT_DIRS, string]>).map(
+      async ([key, outDir]) => {
+        const css = await readFile(path.join(outDir, 'result.css'), 'utf8')
+        // Strip leading banner comment (contains CreateTime) so identical glyph outputs yield the same hash
+        const normalized = css.replace(/^\/\*[\s\S]*?\*\/\s*/, '')
+        const hash = createHash('sha256').update(normalized).digest('hex').slice(0, 12)
+        return [key, hash] as const
+      }
+    )
+  )
+  return Object.fromEntries(entries) as FontVersionMap
 }
 
 const isDirectRun =
